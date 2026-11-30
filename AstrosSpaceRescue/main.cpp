@@ -77,16 +77,12 @@ int level1() {
             break;
         }
     }
-<<<<<<< HEAD
 
     // Safety check: stop if [FLIGHT] was not found in the file
-=======
->>>>>>> fd2f911ec9f26f9ff699d91202d301eb0befa9f6
     if (!file) {
         cout << "Error: FLIGHT section not found!\n";
         return -1;
     }
-<<<<<<< HEAD
 
     // Read FUEL, PLACES, and ROUTES data from the [FLIGHT] section
     file >> word >> startFuel;
@@ -99,12 +95,6 @@ int level1() {
         return -1;
     }
 
-=======
-    /*Read FUEL, PLACES, and
-    ROUTES data from the [FLIGHT] section*/
-    file>>word>>startFuel;
-    file>>word>>numPlaces;
->>>>>>> fd2f911ec9f26f9ff699d91202d301eb0befa9f6
     for (int i = 0; i < numPlaces; i++) {
         string name;
         int id;
@@ -243,7 +233,7 @@ int level2() {
     if (!file) {
 
         cout << "Error: Could not open sample_world.txt\n";
-        return -1;
+        return 0;
     }
 
     string line;
@@ -284,7 +274,7 @@ int level2() {
     if (secret.empty()) {
 
         cout << "Error: Door code not found!\n";
-        return -1;
+        return 0;
     }
     // Keep secret within dp[101][101] bounds
     if (secret.length() > 100) {
@@ -292,11 +282,11 @@ int level2() {
     }
 
     // Convert secret code to uppercase
-for (int i = 0; i < (int)secret.length(); i++) {
-    if (secret[i] >= 'a' && secret[i] <= 'z') {
-        secret[i] = secret[i] - 32;
+    for (int i = 0; i < (int)secret.length(); i++) {
+        if (secret[i] >= 'a' && secret[i] <= 'z') {
+            secret[i] = secret[i] - 32;
+        }
     }
-}
 
     int required = (secret.length() + 1) / 2;
 
@@ -304,15 +294,15 @@ for (int i = 0; i < (int)secret.length(); i++) {
     bool doorOpened = false;
 
     cout << "LEVEL 2" << endl;
-    cout << "MISSION: OPEN THE DOOR"<< endl;
+    cout << "MISSION: OPEN THE DOOR" << endl;
 
     cout << "The secret code contains "
-         << secret.length() << " letters."<< endl;
+         << secret.length() << " letters." << endl;
 
     cout << "You need at least "
-         << required << " matching letters."<< endl;
+         << required << " matching letters." << endl;
 
-    cout << "You have 3 attempts."<< endl<< endl;
+    cout << "You have 3 attempts." << endl << endl;
 
 
     // Give the player three attempts.
@@ -325,30 +315,17 @@ for (int i = 0; i < (int)secret.length(); i++) {
         cout << "Enter your code: ";
 
         cin >> player;
-<<<<<<< HEAD
         // Keep player input within dp[101][101] bounds
         if (player.length() > 100) {
             player = player.substr(0, 100);
-=======
-        cin.ignore(10000, '\n'); // Throw away anything typed after a space
-
-        // dp table in calculateLCS() is only 101 x 101, so cap the guess.
-        if (player.length() > 100) {
-            player = player.substr(0, 100);
-        }
-
-        // Convert player's code to uppercase.
-        for (char &ch : player) {
-            ch = toupper(static_cast<unsigned char>(ch));
->>>>>>> fd2f911ec9f26f9ff699d91202d301eb0befa9f6
         }
 
         // Convert player's code to uppercase
-for (int i = 0; i < (int)player.length(); i++) {
-    if (player[i] >= 'a' && player[i] <= 'z') {
-        player[i] = player[i] - 32;
-    }
-}
+        for (int i = 0; i < (int)player.length(); i++) {
+            if (player[i] >= 'a' && player[i] <= 'z') {
+                player[i] = player[i] - 32;
+            }
+        }
 
         // Calculate the LCS score.
         int score = calculateLCS(secret, player, matched);
@@ -397,14 +374,14 @@ for (int i = 0; i < (int)player.length(); i++) {
         }
     }
 
-    // If all attempts fail.
+    // If all attempts fail, award 0 points and continue the mission.
     if (!doorOpened) {
 
         cout << "\nMISSION FAILED!\n";
         cout << "The door remains locked.\n";
         cout << "Points earned = 0\n";
 
-        points = -1; // -1 tells the caller the mission failed
+        points = 0;
     }
 
 
@@ -424,7 +401,7 @@ int level3() {
 
     if (!file) {
         cout << "Error: Could not open sample_world.txt\n";
-        return -1;
+        return 0;
     }
 
     string line;
@@ -433,17 +410,17 @@ int level3() {
 
     // Find the MAZE section.
     while (getline(file, line)) {
-    if (line.empty() || line.substr(0, 2) == "//") {
-        continue;
+        if (line.empty() || line.substr(0, 2) == "//") {
+            continue;
+        }
+        if (line == "[MAZE]") {
+            break;
+        }
     }
-    if (line == "[MAZE]") {
-        break;
-    }
-}
 
     if (!file) {
         cout << "Error: MAZE section not found!\n";
-        return -1;
+        return 0;
     }
 
     // Read maze information.
@@ -456,7 +433,7 @@ int level3() {
         cols <= 0 || cols > 50) {
 
         cout << "Error: Invalid maze dimensions!\n";
-        return -1;
+        return 0;
     }
 
     // Store the maze.
@@ -468,7 +445,7 @@ int level3() {
 
         if ((int)maze[i].length() != cols) {
             cout << "Error: Invalid maze row!\n";
-            return -1;
+            return 0;
         }
     }
 
@@ -497,7 +474,7 @@ int level3() {
     if (startRow == -1 || endRow == -1) {
 
         cout << "Error: Starting point or crew not found!\n";
-        return -1;
+        return 0;
     }
 
 
@@ -527,7 +504,7 @@ int level3() {
     distance[startRow][startCol] = 0;
 
 
-    cout << "LEVEL 3"<<endl;
+    cout << "LEVEL 3" << endl;
     cout << "MISSION: FIND THE CREW\n";
 
     cout << "Starting BFS exploration...\n";
@@ -596,7 +573,7 @@ int level3() {
         cout << "GAME OVER\n";
         cout << "Points earned = 0\n";
 
-        return -1;
+        return 0;
     }
 
 
@@ -619,7 +596,7 @@ int level3() {
         cout << "GAME OVER\n";
         cout << "Points earned = 0\n";
 
-        return -1;
+        return 0;
     }
 
 
@@ -646,7 +623,7 @@ int level3() {
 
     // DISPLAY THE MAZE WITH THE SHORTEST PATH.
 
-    cout << "\nShortest path (*):"<<endl;
+    cout << "\nShortest path (*):" << endl;
 
     for (int i = 0; i < rows; i++) {
 
@@ -663,13 +640,12 @@ int level3() {
 
     int points = oxygenLeft;
 
-    cout << "\n*** CREW RESCUED! ***"<< endl;
+    cout << "\n*** CREW RESCUED! ***" << endl;
 
-    cout << "Astro successfully reached the crew!"<< endl;
+    cout << "Astro successfully reached the crew!" << endl;
 
     cout << "Points earned = " << points << endl;
 
-    
 
     return points;
 }
@@ -689,7 +665,7 @@ double leftRatios[105], rightRatios[105];
 
 // Merges two sorted halves of cargo items from highest value/kg ratio to lowest
 void mergeCargo(string names[], double weights[], double values[], double ratios[], int left, int mid, int right) {
-    int n1 = (mid + 1 )- left;
+    int n1 = (mid + 1) - left;
     // Size of left half
     int n2 = right - mid;
     // Size of right half
@@ -798,9 +774,9 @@ int fractionalKnapsack(double capacity, string itemNames[], double weights[], do
         if (weights[i] <= remainingCapacity) {
             totalValue += values[i];
             remainingCapacity -= weights[i];
-           cout << "  - " << itemNames[i] << ": ";
+            cout << "  - " << itemNames[i] << ": ";
             cout << weights[i] << " kg ";
-          cout << "(" << values[i] << " coins)" << endl;
+            cout << "(" << values[i] << " coins)" << endl;
         }
         // Case 2: Only part (a fraction) of this material fits
         else {
@@ -828,7 +804,7 @@ int level4() {
     ifstream file("sample_world.txt");
     if (!file) {
         cout << "Error: Could not open sample_world.txt" << endl;
-        return -1;
+        return 0;
     }
 
     string line, word;
@@ -850,7 +826,7 @@ int level4() {
     // Safety guard: stop immediately if [CARGO] was missing from the file
     if (!file) {
         cout << "Error: CARGO section not found!\n";
-        return -1;
+        return 0;
     }
 
     file >> word >> capacity;
@@ -1021,12 +997,12 @@ void buildSignalCodes(int currentNode, int signalBits[], int bitDepth, int charB
         for (int i = 0; i < finalBitLen; i++) {
             cout << signalBits[i];
         }
-        cout << " (freq = " << huffFreq[currentNode] << ")"<< endl;
+        cout << " (freq = " << huffFreq[currentNode] << ")" << endl;
 
 /*Save the bit length for this character to calculate total compressed
 transmission bits*/
-    unsigned char letter = huffChar[currentNode];
-    charBitLengths[letter] = finalBitLen;
+        unsigned char letter = huffChar[currentNode];
+        charBitLengths[letter] = finalBitLen;
     }
 }
 
@@ -1037,15 +1013,10 @@ int countCharacterFrequencies(string message, char uniqueChars[], int charFreqs[
 
 //Loop through every character in the message and increment its count
     for (int i = 0; i < (int)message.length(); i++) {
-<<<<<<< HEAD
-        char ch = message[i];  
+        unsigned char ch = message[i];
         // Grab the current character (e.g., 'C', 'R', or ' ')
-        asciiCount[ch]++;      
+        asciiCount[ch]++;
         // Add 1 to that character's slot in the ASCII table
-=======
-        unsigned char ch = message[i];  // Grab the current character (e.g., 'C', 'R', or ' ')
-        asciiCount[ch]++;      // Add 1 to that character's slot in the ASCII table
->>>>>>> fd2f911ec9f26f9ff699d91202d301eb0befa9f6
     }
 
 //Collect only the characters that appeared at least once into parallel arrays
@@ -1070,7 +1041,7 @@ int level5() {
     ifstream file("sample_world.txt");
     if (!file) {
         cout << "Error: Could not open sample_world.txt\n";
-        return -1;
+        return 0;
     }
 
     string line;
@@ -1087,7 +1058,7 @@ int level5() {
     }
     if (!file) {
         cout << "Error: MESSAGE section not found!\n";
-        return -1;
+        return 0;
     }
 
     while (getline(file, line)) {
@@ -1103,24 +1074,14 @@ int level5() {
     file.close();
 
     if (message.empty()) {
-        cout << "Error: No transmission message found!"<< endl;
-        return -1;
+        cout << "Error: No transmission message found!" << endl;
+        return 0;
     }
 
     // Reset global tree/queue counters so replaying Level 5 starts fresh
     totalNodes = 0;
     qSize = 0;
 
-<<<<<<< HEAD
-=======
-//Count how many times each ASCII character appears in the message
-    int asciiCount[256] = {0};
-    for (int i = 0; i < (int)message.length(); i++) {
-        unsigned char ch = message[i];
-        asciiCount[ch]++;
-    }
-
->>>>>>> fd2f911ec9f26f9ff699d91202d301eb0befa9f6
 // Pack only the characters that actually appeared into parallel arrays
     char uniqueChars[200];
     // Stores the unique characters that appeared in the message
@@ -1129,23 +1090,10 @@ int level5() {
     int uniqueCount = countCharacterFrequencies(message, uniqueChars, charFreqs);
     // Count of unique characters found in the message
 
-<<<<<<< HEAD
     cout << "LEVEL 5" << endl;
-=======
-/* Loop through all possible ASCII characters (0-255)
-   to find characters that actually appear in the message */
-    for (int c = 0; c < 256; c++) {
-        if (asciiCount[c] > 0) {
-            uniqueChars[uniqueCount] = (char)c;
-            charFreqs[uniqueCount] = asciiCount[c];
-            uniqueCount++;
-        }
-    }
-
->>>>>>> fd2f911ec9f26f9ff699d91202d301eb0befa9f6
     // Display Level 5 mission banner and original text
-    cout << "MISSION: COMPRESS TRANSMISSION"<< endl;
-    cout << "Message: \"" << message << "\""<<endl;
+    cout << "MISSION: COMPRESS TRANSMISSION" << endl;
+    cout << "Message: \"" << message << "\"" << endl;
 
     //Build the Huffman Tree and get the root node index
     int root = buildHuffmanTree(uniqueChars, charFreqs, uniqueCount);
@@ -1153,7 +1101,7 @@ int level5() {
     // Walk the tree to print Huffman codes and store bit lengths
     int codeBits[100];
     int codeLengths[256] = {0};
-    cout << "Huffman Code Table:"<<endl;
+    cout << "Huffman Code Table:" << endl;
     buildSignalCodes(root, codeBits, 0, codeLengths);
 
 //Calculate original bits (8 bits per char) vs. Huffman compressed bits
@@ -1169,9 +1117,9 @@ int level5() {
     int points = originalBits - compressedBits;
     if (points < 0) points = 0;
 
-    cout <<endl<< "Original size   = " << originalBits << " bits"<<endl;
-    cout << "Compressed size = " << compressedBits << " bits"<<endl;
-    cout << "Bits saved (Points) = " << points << " bits"<<endl;
+    cout << endl << "Original size   = " << originalBits << " bits" << endl;
+    cout << "Compressed size = " << compressedBits << " bits" << endl;
+    cout << "Bits saved (Points) = " << points << " bits" << endl;
 
     return points;
 }
@@ -1475,7 +1423,7 @@ void mergeSortHall(string names[], int scores[], int left, int right) {
     mergeHall(names, scores, left, mid, right);
 }
 
-void level7(string newPlayerName , int newPlayerScore) {
+void level7(string newPlayerName, int newPlayerScore) {
     ifstream file("sample_world.txt");
     if (!file) {
         cout << "Error: Could not open sample_world.txt\n";
@@ -1545,7 +1493,7 @@ void level7(string newPlayerName , int newPlayerScore) {
         if (hasNewPlayer && names[i] == newPlayerName && scores[i] == newPlayerScore) {
             cout << " (You)";
         }
-        cout <<endl;
+        cout << endl;
     }
 
     // If a new player played the full game, find and print their exact rank
@@ -1609,12 +1557,12 @@ void playFullGame() {
     }
     cout << "Total Score so far: " << totalScore << " pts\n" << endl;
 
-    // Level 6 
-     levelScore = level6();
+    // Level 6
+    levelScore = level6();
     if (levelScore > 0) {
-      totalScore = totalScore + levelScore;
-     }
-     cout << "Total Score so far: " << totalScore << " pts\n" << endl;
+        totalScore = totalScore + levelScore;
+    }
+    cout << "Total Score so far: " << totalScore << " pts\n" << endl;
 
     // --- GAME COMPLETED & HALL OF FAME ---
     cout << "CONGRATULATIONS, PILOT " << playerName << "!" << endl;
@@ -1623,7 +1571,8 @@ void playFullGame() {
     // Show Hall of Fame with the new player's score added
     level7(playerName, totalScore);
 }
-void playOneLevel(){
+
+void playOneLevel() {
     int choice;
 
     while (true) {
@@ -1639,7 +1588,7 @@ void playOneLevel(){
 
         cout << "Choose a level (0 to 7): ";
         if (!(cin >> choice)) {
-            cin.clear();             
+            cin.clear();
      // Reset error flag if user typed letters instead of a number
             cin.ignore(10000, '\n');
          // Clear the bad input from the buffer
@@ -1664,10 +1613,10 @@ void playOneLevel(){
                 level5();
                 break;
             case 6:
-                 level6();
+                level6();
                 break;
             case 7:
-                level7("", -1); 
+                level7("", -1);
                 // Show Hall of Fame without adding a new player
                 break;
             case 0:
@@ -1677,11 +1626,12 @@ void playOneLevel(){
                 cout << "Oops! Pick a number from 0 to 7." << endl;
         }
     }
-
 }
-void showHallOfFame(){
+
+void showHallOfFame() {
     level7("", -1);
 }
+
 // Extra Feature: Huffman Encoding and Decoding
 void decodeHuffmanDemo() {
     ifstream file("sample_world.txt");
@@ -1690,9 +1640,9 @@ void decodeHuffmanDemo() {
         return;
     }
 
-    string line;        
+    string line;
      // Temporary variable to hold each line read from the file
-    string message = ""; 
+    string message = "";
     // Stores the secret message text after "TEXT "
 
     while (getline(file, line)) {
@@ -1719,7 +1669,7 @@ void decodeHuffmanDemo() {
             break;
         }
     }
-    file.close(); 
+    file.close();
     if (message.empty()) {
         cout << "Error: No transmission message found!\n";
         return;
@@ -1740,13 +1690,13 @@ void decodeHuffmanDemo() {
     string charCodes[256];
 
     // Manual stack arrays to walk down the Huffman Tree without recursion or pointers
-    int nodeStack[200];     
+    int nodeStack[200];
     // Holds node indices waiting to be visited
-    int depthStack[200];    
+    int depthStack[200];
     // Holds how deep each node is from the root
-    string codeStack[200];  
+    string codeStack[200];
     // Holds the 0/1 path string built so far for each node
-    int top = 0;            
+    int top = 0;
     // Points to the next free slot at the top of the stack
 
 // Push the root node onto the stack with depth 0 and an empty bit string
@@ -1769,7 +1719,7 @@ void decodeHuffmanDemo() {
                 currCode = "0";
             }
 // Save the final 0/1 code string in charCodes at this character's ASCII slot
-            char letter = huffChar[curr];
+            unsigned char letter = huffChar[curr];
             charCodes[letter] = currCode;
         } else {
     // Push right child onto the stack and append '1' to its path
@@ -1792,14 +1742,14 @@ void decodeHuffmanDemo() {
     //Encode the original text into a single stream of 0s and 1s
     string encodedBits = "";
     for (int i = 0; i < (int)message.length(); i++) {
-        char ch = message[i];
-        encodedBits += charCodes[ch]; 
+        unsigned char ch = message[i];
+        encodedBits += charCodes[ch];
         // Append this character's Huffman bit code
     }
 
 //Decode the 0s and 1s back into text by walking down the Huffman Tree
     string decodedMessage = "";
-    int currentNode = root; 
+    int currentNode = root;
     // Always start decoding from the root of the tree
 
     for (int i = 0; i < (int)encodedBits.length(); i++) {
@@ -1818,7 +1768,7 @@ void decodeHuffmanDemo() {
 
         // Once we hit a leaf node, we found a complete character!
         if (leftChild[currentNode] == -1 && rightChild[currentNode] == -1) {
-            decodedMessage += huffChar[currentNode]; 
+            decodedMessage += huffChar[currentNode];
             // Add the decoded letter to the output
             currentNode = root;
             // Jump back to the root for the next letter
@@ -1830,48 +1780,36 @@ void decodeHuffmanDemo() {
     cout << "Original Message : " << message << endl;
     cout << "Encoded Bits     : " << encodedBits << endl;
     cout << "Decoded Message  : " << decodedMessage << endl;
-    cout<<endl;
+    cout << endl;
 }
-void showExtraFeatures(){
-cout << "\n--- EXTRA FEATURE: LEVEL 5 HUFFMAN DECODE ---" << endl;
+
+void showExtraFeatures() {
+    cout << "\n--- EXTRA FEATURE: LEVEL 5 HUFFMAN DECODE ---" << endl;
 // Encodes the message into 0s and 1s, then decodes those bits back into text
     decodeHuffmanDemo();
 }
 
-
-// Function prototypes so menu() can call them before they are defined
-void playFullGame();
-void playOneLevel();
-void showHallOfFame();
-void showExtraFeatures();
 
 //Menu table
 void menu() {
     int button;
 
     while (true) {
-        cout << "       ASTRO'S SPACE RESCUE        "<< endl;
-        cout << " 1. Play full game                "<< endl;
-        cout << " 2. Play one level                "<< endl;
-        cout << " 3. Show Hall of Fame             "<< endl;
-        cout << " 4. Extra features                "<< endl;
-        cout << " 0. Exit                          "<< endl;
+        cout << "       ASTRO'S SPACE RESCUE        " << endl;
+        cout << " 1. Play full game                " << endl;
+        cout << " 2. Play one level                " << endl;
+        cout << " 3. Show Hall of Fame             " << endl;
+        cout << " 4. Extra features                " << endl;
+        cout << " 0. Exit                          " << endl;
 
         cout << "Press a button: ";
         if (!(cin >> button)) {
-            cin.clear();            
+            cin.clear();
      // Reset error flag if user typed letters instead of a number
             cin.ignore(10000, '\n');
      // Discard invalid input from the buffer
             cout << "Oops! Pick 0 to 4." << endl;
             continue;
-        }
-
-        // If a letter was typed, cin breaks; reset it so the menu doesn't loop forever
-        if (cin.fail()) {
-            cin.clear();
-            cin.ignore(10000, '\n');
-            button = -1;
         }
 
         switch (button) {
@@ -1888,13 +1826,14 @@ void menu() {
                 showExtraFeatures();
                 break;
             case 0:
-                cout << "Bye bye!"<< endl;
+                cout << "Bye bye!" << endl;
                 return;
             default:
-                cout << "Oops! Pick 0 to 4."<< endl;
+                cout << "Oops! Pick 0 to 4." << endl;
         }
     }
 }
+
 int main() {
     menu();
     return 0;
