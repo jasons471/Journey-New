@@ -1,6 +1,9 @@
 #include<bits/stdc++.h>
 using namespace std;
 const int INF = 1e9; // Globally define a large value for infinity
+
+
+//level 1 (Bellman-Ford)
 /* Custom structure to bundle
 a single one-way flight route's details together*/
 struct Route {
@@ -21,106 +24,146 @@ bool relax(int u, int v, int weight, int dist[], int parent[]) {
     }
     return false;
 }
-//level 1 (Bellman-Ford)
 
-int level1(){
+// Core Bellman-Ford algorithm
+bool bellmanFord(int numPlaces, int numRoutes, Route routes[], int src, int min_fuel[], int parent[]) {
+    // Initialize all distances to infinity and all parents to -1
+    for (int v = 0; v < numPlaces; v++) {
+        min_fuel[v] = INF;
+        parent[v] = -1;
+//-1 indicates no parent (unreachable)
+    }
+    min_fuel[src] = 0; // Distance from source station to itself is 0
+
+    // Relax all edges (numPlaces - 1) times, plus 1 extra pass to detect negative cycles
+    for (int pass = 1; pass <= numPlaces; pass++) {
+        for (int i = 0; i < numRoutes; i++) {
+            // Skip any route whose station ID is out of bounds
+            if (routes[i].from < 0 || routes[i].from >= numPlaces ||
+                routes[i].to < 0 || routes[i].to >= numPlaces) {
+                continue;
+            }
+
+            bool updated = relax(routes[i].from, routes[i].to, routes[i].fuel, min_fuel, parent);
+
+            // If an edge can still be relaxed on the final pass, a negative cycle exists
+            if (updated && pass == numPlaces) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+int level1() {
     ifstream file("sample_world.txt");
     if (!file) {
         cout << "Error: Could not open sample_world.txt\n";
         return -1;
     }
+
     string line, word;
     int startFuel = 0, numPlaces = 0, numRoutes = 0;
     string placeNames[105];
     Route routes[1005];
 
-    // Read the file line by line
+    // Read the file line by line until [FLIGHT] is found
     while (getline(file, line)) {
-        if (line.empty() ||line.substr(0, 2) == "//") {
+        if (line.empty() || line.substr(0, 2) == "//") {
             continue;
         }
         if (line == "[FLIGHT]") {
             break;
         }
     }
-    /*Read FUEL, PLACES, and
-    ROUTES data from the [FLIGHT] section*/
-    file>>word>>startFuel;
-    file>>word>>numPlaces;
+
+    // Safety check: stop if [FLIGHT] was not found in the file
+    if (!file) {
+        cout << "Error: FLIGHT section not found!\n";
+        return -1;
+    }
+
+    // Read FUEL, PLACES, and ROUTES data from the [FLIGHT] section
+    file >> word >> startFuel;
+    file >> word >> numPlaces;
+
+    // Safety guard: validate numPlaces fits inside arrays of size 105
+    if (numPlaces <= 0 || numPlaces > 100) {
+        cout << "Error: Invalid number of places!\n";
+        file.close();
+        return -1;
+    }
+
     for (int i = 0; i < numPlaces; i++) {
-    // Read the station name in a temporary variable
         string name;
         int id;
-    // temporary variable to hold station number
-        file>>id>>name;
-        placeNames[id] = name;
+        file >> id >> name;
+
+        // Safety guard: make sure 'id' is a valid index inside placeNames[105]
+        if (id >= 0 && id < 105) {
+            placeNames[id] = name;
+        }
     }
-    file>>word>>numRoutes;
+
+    file >> word >> numRoutes;
+
+    // Safety guard: validate numRoutes fits inside routes[1005]
+    if (numRoutes < 0 || numRoutes > 1000) {
+        cout << "Error: Invalid number of routes!\n";
+        file.close();
+        return -1;
+    }
+
     for (int i = 0; i < numRoutes; i++) {
         file >> routes[i].from >> routes[i].to >> routes[i].fuel;
     }
     file.close();
 
-    //Core: Bellman-Ford algorithm
+    // Run the separated Bellman-Ford algorithm starting from Earth_Base (index 0)
     int min_fuel[105], parent[105];
     int src = 0;
-     // Assuming the source station is the first one (index 0)
-    for(int v = 0; v < numPlaces; v++) {
-        min_fuel[v] = INF;
-        parent[v] = -1;
-//there is no parent for the vertex v initially
+
+    if (!bellmanFord(numPlaces, numRoutes, routes, src, min_fuel, parent)) {
+        cout << "BROKEN MAP\n";
+        return -1;
     }
-    min_fuel[src] = 0; // Distance from source to itself is 0
-    for(int pass = 1;pass<=numPlaces;pass++){
-        for(int i=0;i<numRoutes;i++){
-            bool updated = relax(routes[i].from,routes[i].to,routes[i].fuel,min_fuel,parent);
-            if(updated && pass == numPlaces){
-                cout<<"BROKEN MAP\n";
-                return -1;
-            }
-        }
-    }
-//condition check for destination unreachable or fuel is not enough
- int destination = numPlaces - 1;
- /* numPlaces -1 gives the exact ID number
-  of the final desination*/
+
+    // Condition check for destination unreachable or insufficient fuel
+    int destination = numPlaces - 1;
     if (min_fuel[destination] == INF || min_fuel[destination] > startFuel) {
         cout << "GAME OVER\n";
         return -1;
     }
-    /*Reconstruct the winning route by walking backward
-    through parent[] breadcrumbs*/
+
+    // Reconstruct the winning route by walking backward through parent[]
     int routeStops[105];
-     // Empty list to store the station numbers
     int totalStops = 0;
-    // Counter starting at 0 items
-
     int currentStation = destination;
-    // Start standing at the last station (Station_Omega)
 
+    // Walk backward from the destination to the source using parent[]
     while (currentStation != -1) {
-// Keep walking backward until we pass Earth_Base (-1)
         routeStops[totalStops] = currentStation;
-// Save the station we are standing on
         totalStops++;
         currentStation = parent[currentStation];
-         // Jump backward to the previous station
     }
-// Print the route in forward order (from the end of path[] down to index 0)
+
+    cout << "LEVEL 1" << endl;
+    cout << "MISSION: FLY TO STATION OMEGA" << endl;
+
+    // Print the route in forward order
     cout << "Best route: ";
     for (int i = totalStops - 1; i >= 0; i--) {
-        cout << placeNames[routeStops[i]]; // Look up and print the station's text name
-        if (i > 0) cout << " -> ";   // Print an arrow between stations (skip after the last one)
+        cout << placeNames[routeStops[i]];
+        if (i > 0) cout << " -> ";
     }
     cout << "\n";
-/* Calculate fuel statistics and
-return remaining fuel as Level 1's score*/
+
+    // Calculate fuel statistics and return remaining fuel as Level 1's score
     int fuelUsed = min_fuel[destination];
-    // Total fuel spent on the cheapest route
     int fuelLeft = startFuel - fuelUsed;
-    // Remaining fuel in Astro's tank
     int points = fuelLeft;
-// Level 1 awards 1 point for each unit of remaining fuel
+
     cout << "Fuel used = " << fuelUsed << ", ";
     cout << "Fuel left = " << fuelLeft << ", ";
     cout << "Points = " << points << endl;
@@ -233,27 +276,33 @@ int level2() {
         cout << "Error: Door code not found!\n";
         return 0;
     }
-
-    // Convert secret code to uppercase.
-    for (char &ch : secret) {
-        ch = toupper(static_cast<unsigned char>(ch));
+    // Keep secret within dp[101][101] bounds
+    if (secret.length() > 100) {
+        secret = secret.substr(0, 100);
     }
+
+    // Convert secret code to uppercase
+for (int i = 0; i < (int)secret.length(); i++) {
+    if (secret[i] >= 'a' && secret[i] <= 'z') {
+        secret[i] = secret[i] - 32;
+    }
+}
 
     int required = (secret.length() + 1) / 2;
 
     int points = 0;
     bool doorOpened = false;
 
-    cout << "LEVEL 2\n";
-    cout << "MISSION: OPEN THE DOOR\n";
+    cout << "LEVEL 2" << endl;
+    cout << "MISSION: OPEN THE DOOR"<< endl;
 
     cout << "The secret code contains "
-         << secret.length() << " letters.\n";
+         << secret.length() << " letters."<< endl;
 
     cout << "You need at least "
-         << required << " matching letters.\n";
+         << required << " matching letters."<< endl;
 
-    cout << "You have 3 attempts.\n\n";
+    cout << "You have 3 attempts."<< endl<< endl;
 
 
     // Give the player three attempts.
@@ -266,11 +315,17 @@ int level2() {
         cout << "Enter your code: ";
 
         cin >> player;
-
-        // Convert player's code to uppercase.
-        for (char &ch : player) {
-            ch = toupper(static_cast<unsigned char>(ch));
+        // Keep player input within dp[101][101] bounds
+        if (player.length() > 100) {
+            player = player.substr(0, 100);
         }
+
+        // Convert player's code to uppercase
+for (int i = 0; i < (int)player.length(); i++) {
+    if (player[i] >= 'a' && player[i] <= 'z') {
+        player[i] = player[i] - 32;
+    }
+}
 
         // Calculate the LCS score.
         int score = calculateLCS(secret, player, matched);
@@ -329,7 +384,6 @@ int level2() {
         points = 0;
     }
 
-    cout << "=============================\n";
 
     return points;
 }
@@ -356,11 +410,13 @@ int level3() {
 
     // Find the MAZE section.
     while (getline(file, line)) {
-
-        if (line == "[MAZE]") {
-            break;
-        }
+    if (line.empty() || line.substr(0, 2) == "//") {
+        continue;
     }
+    if (line == "[MAZE]") {
+        break;
+    }
+}
 
     if (!file) {
         cout << "Error: MAZE section not found!\n";
@@ -567,7 +623,7 @@ int level3() {
 
     // DISPLAY THE MAZE WITH THE SHORTEST PATH.
 
-    cout << "\nShortest path (*):\n";
+    cout << "\nShortest path (*):"<<endl;
 
     for (int i = 0; i < rows; i++) {
 
@@ -576,7 +632,7 @@ int level3() {
             cout << maze[i][j];
         }
 
-        cout << "\n";
+        cout << endl;
     }
 
 
@@ -584,126 +640,211 @@ int level3() {
 
     int points = oxygenLeft;
 
-    cout << "\n*** CREW RESCUED! ***\n";
+    cout << "\n*** CREW RESCUED! ***"<< endl;
 
-    cout << "Astro successfully reached the crew!\n";
+    cout << "Astro successfully reached the crew!"<< endl;
 
-    cout << "Points earned = " << points << "\n";
+    cout << "Points earned = " << points << endl;
 
-    cout << "============================\n";
+    
 
     return points;
 }
 
 
-//level 4  0/1 Knapsack
+ //level 4 (Fractional Knapsack)
 
- int getMax(int firstVal, int secondVal) {
-    if (firstVal > secondVal) {
-        return firstVal;
-    } else {
-        return secondVal;
+// Global temporary arrays for Merge Sort in Level 4 (sized for up to 100 items)
+string leftItemNames[105], rightItemNames[105];
+// Temporary arrays to hold item names during merging
+double leftWeights[105], rightWeights[105];
+// Temporary arrays to hold item weights during merging
+double leftValues[105], rightValues[105];
+// Temporary arrays to hold item values during merging
+double leftRatios[105], rightRatios[105];
+// Temporary arrays to hold value-to-weight ratios during merging
+
+// Merges two sorted halves of cargo items from highest value/kg ratio to lowest
+void mergeCargo(string names[], double weights[], double values[], double ratios[], int left, int mid, int right) {
+    int n1 = (mid + 1 )- left;
+    // Size of left half
+    int n2 = right - mid;
+    // Size of right half
+
+    // Copy left half into temporary left arrays
+    for (int i = 0; i < n1; i++) {
+        leftItemNames[i] = names[left + i];
+        leftWeights[i] = weights[left + i];
+        leftValues[i] = values[left + i];
+        leftRatios[i] = ratios[left + i];
+    }
+
+    // Copy right half into temporary right arrays
+    for (int j = 0; j < n2; j++) {
+        rightItemNames[j] = names[(mid + 1) + j];
+        rightWeights[j] = weights[(mid + 1) + j];
+        rightValues[j] = values[(mid + 1) + j];
+        rightRatios[j] = ratios[(mid + 1) + j];
+    }
+
+    int i = 0;
+    int j = 0;
+    int k = left;
+
+    // Place the item with the higher value-to-weight ratio first
+    while (i < n1 && j < n2) {
+        if (leftRatios[i] >= rightRatios[j]) {
+            names[k] = leftItemNames[i];
+            weights[k] = leftWeights[i];
+            values[k] = leftValues[i];
+            ratios[k] = leftRatios[i];
+            i++;
+        } else {
+            names[k] = rightItemNames[j];
+            weights[k] = rightWeights[j];
+            values[k] = rightValues[j];
+            ratios[k] = rightRatios[j];
+            j++;
+        }
+        k++;
+    }
+
+    // Copy any remaining items from the left half
+    while (i < n1) {
+        names[k] = leftItemNames[i];
+        weights[k] = leftWeights[i];
+        values[k] = leftValues[i];
+        ratios[k] = leftRatios[i];
+        i++;
+        k++;
+    }
+
+    // Copy any remaining items from the right half
+    while (j < n2) {
+        names[k] = rightItemNames[j];
+        weights[k] = rightWeights[j];
+        values[k] = rightValues[j];
+        ratios[k] = rightRatios[j];
+        j++;
+        k++;
     }
 }
-int knapsack01(int capacity,string itemName[],int Weight[],int Value[],int itemCount ){
-    int DPTable[105][105];
-    for (int currentCap = 0; currentCap <= capacity; currentCap++) {
-        DPTable[0][currentCap] = 0;
+
+// Divides the cargo array recursively and merges them in O(n log n) time
+void mergeSortCargo(string names[], double weights[], double values[], double ratios[], int left, int right) {
+    if (left >= right) {
+        return;
     }
-    for (int item = 1; item <= itemCount; item++) {
-       DPTable [item][0] = 0;
-    }
-    for (int item = 1; item <= itemCount; item++) {
-        for (int currentCap = 1; currentCap <= capacity; currentCap++) {
-            // Check if the current item fits inside currentCap (using 0-indexed weights/values)
-            if (Weight[item - 1] <= currentCap) {
-                int takeItem = Value[item - 1] + DPTable[item - 1][currentCap - Weight[item - 1]];
-                int skipItem = DPTable[item - 1][currentCap];
-                DPTable[item][currentCap] = getMax(takeItem, skipItem);
-            } else {
-                // Too heavy to fit, so copy the value from above
-                DPTable[item][currentCap] = DPTable[item - 1][currentCap];
-            }
-        }
-    }
-    // Backtrack to find which items were chosen
-    string chosenNames[105]; // Stores the names of packed items
-    int chosenCount = 0;     // Counts how many items were packed
-    int totalWeight = 0;     // Tracks total weight used
-    int remainingCap = capacity;
-    for (int item = itemCount; item > 0 && remainingCap > 0; item--) {
-        if (DPTable[item][remainingCap] != DPTable[item - 1][remainingCap]) {
-            chosenNames[chosenCount] = itemName[item - 1];
-            chosenCount++;
-            totalWeight = totalWeight + Weight[item - 1];
-            remainingCap = remainingCap - Weight[item - 1];
-        }
-    }
-    // Print the max items that Astro selected to pack in his spaceship
-    cout << "Packed cargo: ";
-    if (chosenCount == 0) {
-        cout << "None";
-    }
-    else {
-/* Loop backward so the selected items print in the same order
-as the map file*/
-        for (int i = chosenCount - 1; i >= 0; i--) {
-            cout << chosenNames[i];
-            if (i > 0) cout << ", ";
-        }
-    }
-    cout << "\n";
-    cout << "Total weight = " << totalWeight << "/" << capacity << endl;
-    return DPTable[itemCount][capacity];
-    // Return the max value that can be packed
+
+    int mid = left + (right - left) / 2;
+
+    mergeSortCargo(names, weights, values, ratios, left, mid);
+    mergeSortCargo(names, weights, values, ratios, mid + 1, right);
+    mergeCargo(names, weights, values, ratios, left, mid, right);
 }
-    int level4(){
+
+//Core function to solve the fractional knapsack problem
+int fractionalKnapsack(double capacity, string itemNames[], double weights[], double values[], int itemCount) {
+    double ratios[105];
+
+    // Calculate value per kg for each material
+    for (int i = 0; i < itemCount; i++) {
+        if (weights[i] > 0) {
+            ratios[i] = values[i] / weights[i];
+        } else {
+            ratios[i] = 0.0;
+        }
+    }
+
+    // Sort materials from richest (highest value/kg) to cheapest in O(n log n) time
+    if (itemCount > 1) {
+        mergeSortCargo(itemNames, weights, values, ratios, 0, itemCount - 1);
+    }
+
+    double remainingCapacity = capacity;
+    double totalValue = 0.0;
+
+    cout << "Packed cargo:" << endl;
+
+    for (int i = 0; i < itemCount; i++) {
+        if (remainingCapacity <= 0) {
+            break;
+        }
+
+        // Case 1: The whole material fits inside the remaining cargo bay
+        if (weights[i] <= remainingCapacity) {
+            totalValue += values[i];
+            remainingCapacity -= weights[i];
+           cout << "  - " << itemNames[i] << ": ";
+            cout << weights[i] << " kg ";
+          cout << "(" << values[i] << " coins)" << endl;
+        }
+        // Case 2: Only part (a fraction) of this material fits
+        else {
+            double fraction = remainingCapacity / weights[i];
+            double earnedValue = values[i] * fraction;
+            totalValue += earnedValue;
+            cout << "  - " << itemNames[i] << ": ";
+            cout << remainingCapacity << " kg ";
+            cout << "(" << earnedValue << " coins)" << endl;
+            remainingCapacity = 0;
+        }
+    }
+
+    if (totalValue == 0.0) {
+        cout << "  None" << endl;
+    }
+
+    // Drop the decimal part for the final integer points
+    int points = (int)totalValue;
+    cout << "Total value = " << points << " coins" << endl;
+    return points;
+}
+
+int level4() {
     ifstream file("sample_world.txt");
     if (!file) {
-        cout << "Error: Could not open sample_world.txt"<< endl;
+        cout << "Error: Could not open sample_world.txt" << endl;
         return -1;
     }
-   string line,word;
-   // Holds one full line of text while scanning for [CARGO]
-    // Temporary bucket to catch label words like "CAPACITY" and "ITEMS"
-    int capacity = 0, itemCount = 0;
-    // Stores the maximum weight the spaceship can carry (15)
-    // Stores how many items are available to choose from (5)
-    string itemNames[105];
-    // Array storing each item's text name (e.g., "Moon_Dust")
-    int weights[105];
-    // Array storing each item's weight
-    int values[105];
-     // Array storing each item's point value
 
-     while (getline(file, line)) {
+    string line, word;
+    double capacity = 0;
+    int itemCount = 0;
+    string itemNames[105];
+    double weights[105];
+    double values[105];
+
+    while (getline(file, line)) {
         if (line.empty() || line.substr(0, 2) == "//") {
             continue;
         }
-        // Stop scanning as soon as our finger lands on the exact [CARGO] section header.
         if (line == "[CARGO]") {
             break;
         }
     }
-    file >> word >> capacity; // Read the spaceship's cargo capacity
-    file >> word >> itemCount;
-    // Read how many items are available to choose from
 
-    // Loop 'itemCount' times to read each item's 3 pieces of data into our arrays
+    // Safety guard: stop immediately if [CARGO] was missing from the file
+    if (!file) {
+        cout << "Error: CARGO section not found!\n";
+        return -1;
+    }
+
+    file >> word >> capacity;
+    file >> word >> itemCount;
+
     for (int i = 0; i < itemCount; i++) {
         file >> itemNames[i] >> weights[i] >> values[i];
     }
     file.close();
 
-    cout << "LEVEL 4"<< endl;
-    cout << "MISSION: PACK THE CARGO"<< endl;
+    cout << "LEVEL 4" << endl;
+    cout << "MISSION: FILL THE CARGO BAY" << endl;
 
-    // Run the 0/1 Knapsack algorithm to find the best items and capture the total score
-    int points = knapsack01(capacity, itemNames, weights, values, itemCount);
+    int points = fractionalKnapsack(capacity, itemNames, weights, values, itemCount);
 
     cout << "Points earned = " << points << endl;
     return points;
-
 }
 
 // level 5 (Huffman Coding)
@@ -873,8 +1014,10 @@ int countCharacterFrequencies(string message, char uniqueChars[], int charFreqs[
 
 //Loop through every character in the message and increment its count
     for (int i = 0; i < (int)message.length(); i++) {
-        char ch = message[i];  // Grab the current character (e.g., 'C', 'R', or ' ')
-        asciiCount[ch]++;      // Add 1 to that character's slot in the ASCII table
+        char ch = message[i];  
+        // Grab the current character (e.g., 'C', 'R', or ' ')
+        asciiCount[ch]++;      
+        // Add 1 to that character's slot in the ASCII table
     }
 
 //Collect only the characters that appeared at least once into parallel arrays
@@ -914,15 +1057,17 @@ int level5() {
             break;
         }
     }
+    if (!file) {
+        cout << "Error: MESSAGE section not found!\n";
+        return -1;
+    }
 
-    // Read the next non-empty line containing "TEXT CREW IS SAFE COMING HOME"
     while (getline(file, line)) {
         if (line.empty() || line.substr(0, 2) == "//") {
             continue;
         }
-        // Check if the line starts with "TEXT " (first 5 characters)
         if (line.size() > 5 && line.substr(0, 5) == "TEXT ") {
-            // substr(5) grabs everything after "TEXT ", preserving all spaces inside the message
+ // grabs everything after "TEXT ",preserving all spaces inside the message
             message = line.substr(5);
             break;
         }
@@ -934,49 +1079,33 @@ int level5() {
         return -1;
     }
 
-// Reset global tree/queue counters so replaying Level 5 starts fresh
+    // Reset global tree/queue counters so replaying Level 5 starts fresh
     totalNodes = 0;
     qSize = 0;
-
-//Count how many times each ASCII character appears in the message
-    int asciiCount[256] = {0};
-    for (int i = 0; i < (int)message.length(); i++) {
-        char ch = message[i];
-        asciiCount[ch]++;
-    }
 
 // Pack only the characters that actually appeared into parallel arrays
     char uniqueChars[200];
     // Stores the unique characters that appeared in the message
     int charFreqs[200];
     // Stores how many times each unique character appeared
-    int uniqueCount = 0;
+    int uniqueCount = countCharacterFrequencies(message, uniqueChars, charFreqs);
     // Count of unique characters found in the message
 
-/* Loop through all possible ASCII characters (0-255) 
-   to find characters that actually appear in the message */
-    for (int c = 0; c < 256; c++) {
-        if (asciiCount[c] > 0) {
-            uniqueChars[uniqueCount] = (char)c;
-            charFreqs[uniqueCount] = asciiCount[c];
-            uniqueCount++;
-        }
-    }
-
+    cout << "LEVEL 5" << endl;
     // Display Level 5 mission banner and original text
     cout << "MISSION: COMPRESS TRANSMISSION"<< endl;
-    cout << "Message: \"" << message << "\"\n"<<endl;
+    cout << "Message: \"" << message << "\""<<endl;
 
     //Build the Huffman Tree and get the root node index
     int root = buildHuffmanTree(uniqueChars, charFreqs, uniqueCount);
 
-// Walk the tree to print Huffman codes and store bit lengths
+    // Walk the tree to print Huffman codes and store bit lengths
     int codeBits[100];
     int codeLengths[256] = {0};
     cout << "Huffman Code Table:"<<endl;
-   buildSignalCodes(root, codeBits, 0, codeLengths);
+    buildSignalCodes(root, codeBits, 0, codeLengths);
 
-    // Step 4: Calculate original bits (8 bits per char) vs. Huffman compressed bits
+//Calculate original bits (8 bits per char) vs. Huffman compressed bits
     int originalBits = message.length() * 8;
     int compressedBits = 0;
 
@@ -989,16 +1118,675 @@ int level5() {
     int points = originalBits - compressedBits;
     if (points < 0) points = 0;
 
-    cout << "\nOriginal size   = " << originalBits << " bits"<<endl;
+    cout <<endl<< "Original size   = " << originalBits << " bits"<<endl;
     cout << "Compressed size = " << compressedBits << " bits"<<endl;
-    cout << "Bits saved (Points) = " << points << "bits"<<endl;
+    cout << "Bits saved (Points) = " << points << " bits"<<endl;
 
     return points;
 }
 
-// level 6
+// level 6 (Kruskal's Minimum Spanning Tree)
 
-// level 7
+struct NetworkEdge {
+    string fromName, toName;
+    int u, v, cost;
+};
+
+// Temporary arrays for Merge Sort in Level 6 (sized for up to 1,000 links)
+NetworkEdge leftEdges[1005], rightEdges[1005];
+
+// Merges two sorted halves of network links from lowest cost to highest
+void mergeNetworkEdges(NetworkEdge edges[], int left, int mid, int right) {
+    int n1 = mid - left + 1;
+    int n2 = right - mid;
+
+    for (int i = 0; i < n1; i++) {
+        leftEdges[i] = edges[left + i];
+    }
+    for (int j = 0; j < n2; j++) {
+        rightEdges[j] = edges[mid + 1 + j];
+    }
+
+    int i = 0, j = 0, k = left;
+    while (i < n1 && j < n2) {
+        if (leftEdges[i].cost <= rightEdges[j].cost) {
+            edges[k] = leftEdges[i];
+            i++;
+        } else {
+            edges[k] = rightEdges[j];
+            j++;
+        }
+        k++;
+    }
+
+    while (i < n1) {
+        edges[k] = leftEdges[i];
+        i++;
+        k++;
+    }
+    while (j < n2) {
+        edges[k] = rightEdges[j];
+        j++;
+        k++;
+    }
+}
+
+// Sorts network links in ascending order of cost in O(E log E) time
+void mergeSortNetworkEdges(NetworkEdge edges[], int left, int right) {
+    if (left >= right) {
+        return;
+    }
+    int mid = left + (right - left) / 2;
+    mergeSortNetworkEdges(edges, left, mid);
+    mergeSortNetworkEdges(edges, mid + 1, right);
+    mergeNetworkEdges(edges, left, mid, right);
+}
+
+// Finds the station index (0 to stationCount - 1) for a station name
+int getStationIndex(string name, string stations[], int stationCount) {
+    for (int i = 0; i < stationCount; i++) {
+        if (stations[i] == name) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// Finds the root representative of a station's component in DSU
+int findSet(int x, int parent[]) {
+    while (parent[x] != x) {
+        parent[x] = parent[parent[x]]; // Path compression
+        x = parent[x];
+    }
+    return x;
+}
+
+// Joins two different components using union by rank
+void uniteSets(int a, int b, int parent[], int rankValue[]) {
+    a = findSet(a, parent);
+    b = findSet(b, parent);
+    if (a == b) return;
+
+    if (rankValue[a] < rankValue[b]) {
+        int temp = a;
+        a = b;
+        b = temp;
+    }
+    parent[b] = a;
+    if (rankValue[a] == rankValue[b]) {
+        rankValue[a]++;
+    }
+}
+
+int level6() {
+    ifstream file("sample_world.txt");
+    if (!file) {
+        cout << "Error: Could not open sample_world.txt\n";
+        return 0;
+    }
+
+    string line, word;
+    int budget = 0, stationCount = 0, linkCount = 0;
+    string stations[105];
+    NetworkEdge edges[1005];
+
+    // Locate the [NETWORK] section in sample_world.txt
+    while (getline(file, line)) {
+        if (line.empty() || line.substr(0, 2) == "//") {
+            continue;
+        }
+        if (line == "[NETWORK]") {
+            break;
+        }
+    }
+    if (!file) {
+        cout << "Error: [NETWORK] section not found!\n";
+        return 0;
+    }
+
+    file >> word >> budget;
+    file >> word >> stationCount;
+
+    if (stationCount <= 0 || stationCount > 100) {
+        cout << "Error: Invalid station count!\n";
+        file.close();
+        return 0;
+    }
+
+    for (int i = 0; i < stationCount; i++) {
+        file >> stations[i];
+    }
+
+    file >> word >> linkCount;
+    if (linkCount < 0 || linkCount > 1000) {
+        cout << "Error: Invalid link count!\n";
+        file.close();
+        return 0;
+    }
+
+    for (int i = 0; i < linkCount; i++) {
+        string a, b;
+        int cost;
+        file >> a >> b >> cost;
+
+        if (!file) {
+            cout << "Error: Invalid network link data!\n";
+            file.close();
+            return 0;
+        }
+
+        int u = getStationIndex(a, stations, stationCount);
+        int v = getStationIndex(b, stations, stationCount);
+        if (u == -1 || v == -1) {
+            cout << "Error: Unknown station name in network!\n";
+            file.close();
+            return 0;
+        }
+
+        edges[i].fromName = a;
+        edges[i].toName = b;
+        edges[i].u = u;
+        edges[i].v = v;
+        edges[i].cost = cost;
+    }
+    file.close();
+
+    cout << "\nLEVEL 6" << endl;
+    cout << "MISSION: FIX THE NETWORK" << endl;
+
+    // KRUSKAL STEP 1: Sort links by ascending connection cost using custom Merge Sort
+    if (linkCount > 1) {
+        mergeSortNetworkEdges(edges, 0, linkCount - 1);
+    }
+
+    // Initialize Disjoint Set Union (DSU) arrays
+    int parent[105];
+    int rankValue[105];
+    for (int i = 0; i < stationCount; i++) {
+        parent[i] = i;
+        rankValue[i] = 0;
+    }
+
+    int totalCost = 0;
+    int selectedEdges = 0;
+
+    cout << "Selected links:" << endl;
+
+    // KRUSKAL STEP 2: Pick cheapest links that connect different components
+    for (int i = 0; i < linkCount; i++) {
+        int rootU = findSet(edges[i].u, parent);
+        int rootV = findSet(edges[i].v, parent);
+
+        if (rootU != rootV) {
+            uniteSets(rootU, rootV, parent, rankValue);
+            cout << "  - " << edges[i].fromName << " - "
+                 << edges[i].toName << " ("
+                 << edges[i].cost << ")" << endl;
+
+            totalCost += edges[i].cost;
+            selectedEdges++;
+
+            if (selectedEdges == stationCount - 1) {
+                break;
+            }
+        }
+    }
+
+    if (selectedEdges != stationCount - 1) {
+        cout << "Network is disconnected. Cannot connect all stations." << endl;
+        return 0;
+    }
+
+    cout << "Total cost = " << totalCost << endl;
+    cout << "Budget = " << budget << endl;
+
+    if (totalCost > budget) {
+        cout << "Not enough budget. Points earned = 0" << endl;
+        return 0;
+    }
+
+    int points = budget - totalCost;
+    cout << "Points earned = " << points << endl;
+    return points;
+}
+
+//level 7 (Merge Sort)
+
+// Global temporary arrays for Merge Sort (sized for up to 10,000 players)
+string leftNames[10005], rightNames[10005];
+int leftScores[10005], rightScores[10005];
+
+// Merges two sorted halves: [left..mid] and [mid+1..right]
+void mergeHall(string names[], int scores[], int left, int mid, int right) {
+    int n1 = mid - left + 1; // Number of pilots in the left half
+    int n2 = right - mid;    // Number of pilots in the right half
+
+    // Copy left half into temporary left arrays
+    for (int i = 0; i < n1; i++) {
+        leftNames[i] = names[left + i];
+        leftScores[i] = scores[left + i];
+    }
+
+    // Copy right half into temporary right arrays
+    for (int j = 0; j < n2; j++) {
+        rightNames[j] = names[mid + 1 + j];
+        rightScores[j] = scores[mid + 1 + j];
+    }
+
+    int i = 0;    // Current index in left half
+    int j = 0;    // Current index in right half
+    int k = left; // Current index in main arrays
+
+    // Compare pilots from both halves and place the higher score first
+    while (i < n1 && j < n2) {
+        // Using >= keeps the player who joined first on ties!
+        if (leftScores[i] >= rightScores[j]) {
+            names[k] = leftNames[i];
+            scores[k] = leftScores[i];
+            i++;
+        } else {
+            names[k] = rightNames[j];
+            scores[k] = rightScores[j];
+            j++;
+        }
+        k++;
+    }
+
+    // Copy any remaining pilots from the left half
+    while (i < n1) {
+        names[k] = leftNames[i];
+        scores[k] = leftScores[i];
+        i++;
+        k++;
+    }
+
+    // Copy any remaining pilots from the right half
+    while (j < n2) {
+        names[k] = rightNames[j];
+        scores[k] = rightScores[j];
+        j++;
+        k++;
+    }
+}
+
+// Divides the Hall of Fame array in half recursively and merges them sorted
+void mergeSortHall(string names[], int scores[], int left, int right) {
+    // Base case: 0 or 1 element is already sorted
+    if (left >= right) {
+        return;
+    }
+
+    int mid = left + (right - left) / 2;
+
+    // Sort left half, sort right half, then merge both sorted halves
+    mergeSortHall(names, scores, left, mid);
+    mergeSortHall(names, scores, mid + 1, right);
+    mergeHall(names, scores, left, mid, right);
+}
+
+void level7(string newPlayerName , int newPlayerScore) {
+    ifstream file("sample_world.txt");
+    if (!file) {
+        cout << "Error: Could not open sample_world.txt\n";
+        return;
+    }
+
+    string line;
+    string word;
+    int playerCount = 0;
+
+    // Sized to 10005 to support the OEL maximum limit of 10,000 players
+    string names[10005];
+    int scores[10005];
+
+    while (getline(file, line)) {
+        if (line.empty() || line.substr(0, 2) == "//") {
+            continue;
+        }
+        if (line == "[HALL]") {
+            break;
+        }
+    }
+
+    // Safety guard: stop if [HALL] header was missing in the file
+    if (!file) {
+        cout << "Error: HALL section not found!\n";
+        return;
+    }
+
+    // Read "PLAYERS" and the total number of saved pilots
+    file >> word >> playerCount;
+
+    // Safety guard: prevent exceeding array bounds if file lists too many players
+    if (playerCount > 10000) {
+        playerCount = 10000;
+    }
+
+    // Read each pilot's name and score in the exact order they joined
+    for (int i = 0; i < playerCount; i++) {
+        file >> names[i] >> scores[i];
+    }
+    file.close();
+
+    // Track whether a new player just finished playFullGame()
+    bool hasNewPlayer = false;
+    if (newPlayerName != "" && newPlayerScore >= 0) {
+        names[playerCount] = newPlayerName;
+        scores[playerCount] = newPlayerScore;
+        playerCount++;
+        hasNewPlayer = true;
+    }
+
+    // Sort all pilots in O(n log n) time (high score to low score, first-joined wins ties)
+    if (playerCount > 1) {
+        mergeSortHall(names, scores, 0, playerCount - 1);
+    }
+
+    // Print only the Top 10 pilots (as required by Level 7)
+    cout << "========== HALL OF FAME (TOP 10) ==========" << endl;
+    int displayLimit = 10;
+    if (playerCount < 10) {
+        displayLimit = playerCount;
+    }
+
+    for (int i = 0; i < displayLimit; i++) {
+        cout << (i + 1) << ". " << names[i] << " - " << scores[i] << " pts";
+        if (hasNewPlayer && names[i] == newPlayerName && scores[i] == newPlayerScore) {
+            cout << " (You)";
+        }
+        cout <<endl;
+    }
+
+    // If a new player played the full game, find and print their exact rank
+    if (hasNewPlayer) {
+        int playerRank = -1;
+        for (int i = 0; i < playerCount; i++) {
+            if (names[i] == newPlayerName && scores[i] == newPlayerScore) {
+                playerRank = i + 1;
+                // Keep scanning if multiple entries share the same name/score,
+                // because the new player was added at the end (last among ties)
+            }
+        }
+        cout << "Pilot " << newPlayerName << "'s Rank: #" << playerRank
+             << " out of " << playerCount << " players" << endl;
+    }
+}
+
+
+void playFullGame() {
+    string playerName;
+    int totalScore = 0;
+    int levelScore = 0;
+
+    cout << "\n-- STARTING FULL GAME ---" << endl;
+    cout << "Enter pilot name (no spaces): ";
+    cin >> playerName;
+    cin.ignore(10000, '\n');
+
+    cout << "Welcome, Pilot " << playerName << "! Preparing Level 1..." << endl;
+
+    // Level 1 (stops the entire game if GAME OVER or BROKEN MAP)
+    levelScore = level1();
+    if (levelScore < 0) {
+        cout << "Mission failed at Level 1! Returning to menu..." << endl;
+        return;
+    }
+    totalScore = totalScore + levelScore;
+    cout << "Total Score so far: " << totalScore << " pts\n" << endl;
+
+    // Level 2 (awards 0 points if door stays shut, game continues)
+    levelScore = level2();
+    totalScore = totalScore + levelScore;
+    cout << "Total Score so far: " << totalScore << " pts\n" << endl;
+
+    // Level 3 (awards 0 points if no path / not enough oxygen, game continues)
+    levelScore = level3();
+    totalScore = totalScore + levelScore;
+    cout << "Total Score so far: " << totalScore << " pts\n" << endl;
+
+    // Level 4
+    levelScore = level4();
+    if (levelScore > 0) {
+        totalScore = totalScore + levelScore;
+    }
+    cout << "Total Score so far: " << totalScore << " pts\n" << endl;
+
+    // Level 5
+    levelScore = level5();
+    if (levelScore > 0) {
+        totalScore = totalScore + levelScore;
+    }
+    cout << "Total Score so far: " << totalScore << " pts\n" << endl;
+
+    // Level 6 
+     levelScore = level6();
+    if (levelScore > 0) {
+      totalScore = totalScore + levelScore;
+     }
+     cout << "Total Score so far: " << totalScore << " pts\n" << endl;
+
+    // --- GAME COMPLETED & HALL OF FAME ---
+    cout << "CONGRATULATIONS, PILOT " << playerName << "!" << endl;
+    cout << "FINAL TOTAL SCORE: " << totalScore << " pts" << endl;
+
+    // Show Hall of Fame with the new player's score added
+    level7(playerName, totalScore);
+}
+void playOneLevel(){
+    int choice;
+
+    while (true) {
+        cout << "\n--- PLAY ONE LEVEL ---" << endl;
+        cout << " 1. Level 1 - Space Flight" << endl;
+        cout << " 2. Level 2 - Airlock Door" << endl;
+        cout << " 3. Level 3 - Rescue Maze" << endl;
+        cout << " 4. Level 4 - Cargo Packing" << endl;
+        cout << " 5. Level 5 - Signal Compression" << endl;
+        cout << " 6. Level 6 - Network Rebuild" << endl;
+        cout << " 7. Level 7 - Hall of Fame" << endl;
+        cout << " 0. Back to Main Menu" << endl;
+
+        cout << "Choose a level (0 to 7): ";
+        if (!(cin >> choice)) {
+            cin.clear();             
+     // Reset error flag if user typed letters instead of a number
+            cin.ignore(10000, '\n');
+         // Clear the bad input from the buffer
+            cout << "Oops! Pick a number from 0 to 7." << endl;
+            continue;
+        }
+
+        switch (choice) {
+            case 1:
+                level1();
+                break;
+            case 2:
+                level2();
+                break;
+            case 3:
+                level3();
+                break;
+            case 4:
+                level4();
+                break;
+            case 5:
+                level5();
+                break;
+            case 6:
+                 level6();
+                break;
+            case 7:
+                level7("", -1); 
+                // Show Hall of Fame without adding a new player
+                break;
+            case 0:
+                cout << "Returning to main menu..." << endl;
+                return;
+            default:
+                cout << "Oops! Pick a number from 0 to 7." << endl;
+        }
+    }
+
+}
+void showHallOfFame(){
+    level7("", -1);
+}
+// Extra Feature: Huffman Encoding and Decoding
+void decodeHuffmanDemo() {
+    ifstream file("sample_world.txt");
+    if (!file) {
+        cout << "Error: Could not open sample_world.txt\n";
+        return;
+    }
+
+    string line;        
+     // Temporary variable to hold each line read from the file
+    string message = ""; 
+    // Stores the secret message text after "TEXT "
+
+    while (getline(file, line)) {
+        if (line.empty() || line.substr(0, 2) == "//") {
+            continue;
+        }
+        if (line == "[MESSAGE]") {
+            break;
+        }
+    }
+    if (!file) {
+        cout << "Error: MESSAGE section not found!\n";
+        return;
+    }
+
+    while (getline(file, line)) {
+        if (line.empty() || line.substr(0, 2) == "//") {
+            continue;
+        }
+        // Check if the line starts with "TEXT " (first 5 characters)
+        if (line.size() > 5 && line.substr(0, 5) == "TEXT ") {
+ // Grab everything after "TEXT " so spaces inside the message are preserved
+            message = line.substr(5);
+            break;
+        }
+    }
+    file.close(); 
+    if (message.empty()) {
+        cout << "Error: No transmission message found!\n";
+        return;
+    }
+
+    totalNodes = 0;
+    qSize = 0;
+
+    // Count how many times each unique character appears in the message
+    char uniqueChars[200];
+    int charFreqs[200];
+    int uniqueCount = countCharacterFrequencies(message, uniqueChars, charFreqs);
+
+    // Build the Huffman Tree using your existing Level 5 function and get the root index
+    int root = buildHuffmanTree(uniqueChars, charFreqs, uniqueCount);
+
+    // Array to store the binary string for each ASCII character
+    string charCodes[256];
+
+    // Manual stack arrays to walk down the Huffman Tree without recursion or pointers
+    int nodeStack[200];     
+    // Holds node indices waiting to be visited
+    int depthStack[200];    
+    // Holds how deep each node is from the root
+    string codeStack[200];  
+    // Holds the 0/1 path string built so far for each node
+    int top = 0;            
+    // Points to the next free slot at the top of the stack
+
+// Push the root node onto the stack with depth 0 and an empty bit string
+    nodeStack[top] = root;
+    depthStack[top] = 0;
+    codeStack[top] = "";
+    top++;
+
+// Walk through the tree until every leaf node's 0/1 code has been recorded
+    while (top > 0) {
+        top--; // Pop the top node off the stack
+        int curr = nodeStack[top];
+        int depth = depthStack[top];
+        string currCode = codeStack[top];
+
+  // Base case: both children are -1, so this node is a character leaf
+        if (leftChild[curr] == -1 && rightChild[curr] == -1) {
+// Edge case: if the message had only 1 unique character, give it code "0"
+            if (depth == 0) {
+                currCode = "0";
+            }
+// Save the final 0/1 code string in charCodes at this character's ASCII slot
+            char letter = huffChar[curr];
+            charCodes[letter] = currCode;
+        } else {
+    // Push right child onto the stack and append '1' to its path
+            if (rightChild[curr] != -1) {
+                nodeStack[top] = rightChild[curr];
+                depthStack[top] = depth + 1;
+                codeStack[top] = currCode + "1";
+                top++;
+            }
+    // Push left child onto the stack and append '0' to its path
+            if (leftChild[curr] != -1) {
+                nodeStack[top] = leftChild[curr];
+                depthStack[top] = depth + 1;
+                codeStack[top] = currCode + "0";
+                top++;
+            }
+        }
+    }
+
+    //Encode the original text into a single stream of 0s and 1s
+    string encodedBits = "";
+    for (int i = 0; i < (int)message.length(); i++) {
+        char ch = message[i];
+        encodedBits += charCodes[ch]; 
+        // Append this character's Huffman bit code
+    }
+
+//Decode the 0s and 1s back into text by walking down the Huffman Tree
+    string decodedMessage = "";
+    int currentNode = root; 
+    // Always start decoding from the root of the tree
+
+    for (int i = 0; i < (int)encodedBits.length(); i++) {
+// Edge case: if there was only 1 unique character in the entire message
+        if (uniqueCount == 1) {
+            decodedMessage += huffChar[root];
+            continue;
+        }
+
+// '0' means step down to the left child; '1' means step down to the right child
+        if (encodedBits[i] == '0') {
+            currentNode = leftChild[currentNode];
+        } else {
+            currentNode = rightChild[currentNode];
+        }
+
+        // Once we hit a leaf node, we found a complete character!
+        if (leftChild[currentNode] == -1 && rightChild[currentNode] == -1) {
+            decodedMessage += huffChar[currentNode]; 
+            // Add the decoded letter to the output
+            currentNode = root;
+            // Jump back to the root for the next letter
+        }
+    }
+
+// Print the original message, compressed bit stream, and decoded result
+    cout << "\n--- EXTRA FEATURE: HUFFMAN DECODE (LEVEL 5) ---" << endl;
+    cout << "Original Message : " << message << endl;
+    cout << "Encoded Bits     : " << encodedBits << endl;
+    cout << "Decoded Message  : " << decodedMessage << endl;
+    cout<<endl;
+}
+void showExtraFeatures(){
+cout << "\n--- EXTRA FEATURE: LEVEL 5 HUFFMAN DECODE ---" << endl;
+// Encodes the message into 0s and 1s, then decodes those bits back into text
+    decodeHuffmanDemo();
+}
+
 
 
 //Menu table
@@ -1014,7 +1802,14 @@ void menu() {
         cout << " 0. Exit                          "<< endl;
 
         cout << "Press a button: ";
-        cin >> button;
+        if (!(cin >> button)) {
+            cin.clear();            
+     // Reset error flag if user typed letters instead of a number
+            cin.ignore(10000, '\n');
+     // Discard invalid input from the buffer
+            cout << "Oops! Pick 0 to 4." << endl;
+            continue;
+        }
 
         switch (button) {
             case 1:
@@ -1030,29 +1825,15 @@ void menu() {
                 showExtraFeatures();
                 break;
             case 0:
-                cout << "Bye bye!\n";
+                cout << "Bye bye!"<< endl;
                 return;
             default:
-                cout << "Oops! Pick 0 to 4.\n";
+                cout << "Oops! Pick 0 to 4."<< endl;
         }
     }
 }
-void playFullGame() {
-    string playerName;
-
-    cout << "\n--- STARTING FULL GAME ---\n";
-    cout << "Enter pilot name: ";
-    cin >> playerName;
-    cout << "Welcome, Pilot " << playerName << "! Preparing Level 1...\n";
-
-
+int main() {
+    menu();
+    return 0;
 }
-void playOneLevel(){
 
-}
-void showHallOfFame(){
-
-}
-void showExtraFeatures(){
-
-}
