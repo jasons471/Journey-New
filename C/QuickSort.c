@@ -67,264 +67,77 @@ void swap(int arr[], int i, int j) {
 }
 
 // Function to partition subarray in ASCENDING order using Hoare's scheme (without while(1))
-int partitionAscending(int arr[], int low, int high, int total_size) {
-    // Print partition step header with step count
-    printf("Partition step %d\n", partitionStepAsc++);
+int partitionAscending(int arr[], int lb, int ub) {
+    int pivot = lb;
+    int i = lb;
+    int j = ub;
 
-    // Print the current subarray and its active index bounds
-    printf("Current subarray (indices %d to %d): ", low, high);
-    // Display elements of the current subarray segment
-    printSubarray(arr, low, high);
-    // Print newline character
-    printf("\n");
-
-    // Variable to record which initial index position the pivot was selected from
-    int selected_pivot_index;
-
-    // Check if user selected last element as pivot
-    if (pivotChoice == 2) {
-        // Record high as the original index of the pivot
-        selected_pivot_index = high;
-        // Swap last element with first element so Hoare's pointers can pivot off arr[low]
-        swap(arr, low, high);
-    } else {
-        // Record low as the original index of the pivot (First element)
-        selected_pivot_index = low;
-    }
-
-    // Pick pivot value from low position
-    int pivot = arr[low];
-    
-    // Display selected pivot and its initial index position
-    printf("Selected pivot: %d, initial index: %d\n", pivot, selected_pivot_index);
-
-    // Initialize left pointer to low
-    int i = low;
-    // Initialize right pointer to high
-    int j = high;
-
-    // Print partition header indicating the active range and pivot value
-    printf("\n--- Partitioning Range [%d to %d] with Pivot = %d (Ascending - Hoare) ---\n", low, high, pivot);
-    // Print label for initial state before scan starts
-    printf("Before pass:  ");
-    // Output full array state highlighting the active sub-range and pivot
-    printCurrentArray(arr, total_size, low, high, pivot);
-
-    // Run while pointers have not crossed (NO infinite loop / NO while(1))
     while (i < j) {
-        // Advance left pointer while elements are smaller than or equal to pivot
-        while (i <= high && arr[i] <= pivot) {
-            i++;           // Move left index rightward
-            comparisons++; // Count comparison against pivot
+        while (i < j && arr[i] <= arr[pivot]) {
+            i = i + 1;
+            comparisons++;
         }
-
-        // Retreat right pointer while elements are strictly greater than pivot
-        while (j >= low && arr[j] > pivot) {
-            j--;           // Move right index leftward
-            comparisons++; // Count comparison against pivot
+        while (arr[j] > arr[pivot]) {
+            j = j - 1;
+            comparisons++;
         }
-
-        // Swap out-of-order elements only if pointers have not met or crossed
         if (i < j) {
             swap(arr, i, j);
-            // Print swapped element values
-            printf("  Swap %d & %d:  ", arr[j], arr[i]);
-            // Output intermediate array layout right after the swap
-            printCurrentArray(arr, total_size, low, high, pivot);
         }
     }
-
-    // Place pivot from low into its resting position at index j
-    swap(arr, low, j);
-
-    // Print label for array state after placing pivot
-    printf("Pivot placed: ");
-    // Output array showing pivot fixed in place
-    printCurrentArray(arr, total_size, low, high, pivot);
-
-    // Display the subarray state after partitioning
-    printf("Subarray after partitioning: ");
-    // Print elements of the partitioned subarray segment
-    printSubarray(arr, low, high);
-    // Print newline character
-    printf("\n");
-
-    // Check if left partition subarray has elements
-    if (j - 1 >= low) {
-        // Print left subarray header with valid index bounds
-        printf("Left subarray (indices %d to %d): ", low, j - 1);
-        // Print elements of left subarray
-        printSubarray(arr, low, j - 1);
-        // Print newline character
-        printf("\n");
-    } else {
-        // Print empty label if no elements exist on left
-        printf("Left subarray: [empty]\n");
-    }
-
-    // Display pivot value and its final index
-    printf("Pivot: %d, final index: %d\n", pivot, j);
-
-    // Check if right partition subarray has elements
-    if (j + 1 <= high) {
-        // Print right subarray header with valid index bounds
-        printf("Right subarray (indices %d to %d): ", j + 1, high);
-        // Print elements of right subarray
-        printSubarray(arr, j + 1, high);
-        // Print newline character
-        printf("\n\n");
-    } else {
-        // Print empty label if no elements exist on right
-        printf("Right subarray: [empty]\n\n");
-    }
-
-    // Return final resting index of the pivot
+    swap(arr, pivot, j);
     return j;
 }
 
 // Recursive function to execute Quick Sort in ASCENDING order using Hoare's scheme
-void quickSortAscending(int arr[], int low, int high, int total_size) {
+void quickSortAscending(int arr[], int low, int high) {
     // Ensure the subarray segment has at least two elements
     if (low < high) {
         // Partition array and retrieve fixed pivot index j
-        int pi = partitionAscending(arr, low, high, total_size);
+        int pi = partitionAscending(arr, low, high);
 
         // Recursively sort left subarray from low to pi - 1
-        quickSortAscending(arr, low, pi - 1, total_size);
+        quickSortAscending(arr, low, pi - 1);
 
         // Recursively sort right subarray from pi + 1 to high
-        quickSortAscending(arr, pi + 1, high, total_size);
+        quickSortAscending(arr, pi + 1, high);
     }
 }
 
-// Function to partition subarray in DESCENDING order using Hoare's scheme (without while(1))
-int partitionDescending(int arr[], int low, int high, int total_size) {
-    // Print partition step header with step count
-    printf("Partition step %d\n", partitionStepDesc++);
+int partitionDescending(int arr[], int lb, int ub) {
+    int pivot = lb;
+    int i = lb;
+    int j = ub;
 
-    // Print the current subarray and its active index bounds
-    printf("Current subarray (indices %d to %d): ", low, high);
-    // Display elements of the current subarray segment
-    printSubarray(arr, low, high);
-    // Print newline character
-    printf("\n");
-
-    // Variable to record which initial index position the pivot was selected from
-    int selected_pivot_index;
-
-    // Check if user selected last element as pivot
-    if (pivotChoice == 2) {
-        // Record high as the original index of the pivot
-        selected_pivot_index = high;
-        // Swap last element with first element so Hoare's pointers can pivot off arr[low]
-        swap(arr, low, high);
-    } else {
-        // Record low as the original index of the pivot (First element)
-        selected_pivot_index = low;
-    }
-
-    // Pick pivot value from low position
-    int pivot = arr[low];
-    
-    // Display selected pivot and its initial index position
-    printf("Selected pivot: %d, initial index: %d\n", pivot, selected_pivot_index);
-
-    // Initialize left pointer to low
-    int i = low;
-    // Initialize right pointer to high
-    int j = high;
-
-    // Print partition header indicating the active range and pivot value
-    printf("\n--- Partitioning Range [%d to %d] with Pivot = %d (Descending - Hoare) ---\n", low, high, pivot);
-    // Print label for initial state before scan starts
-    printf("Before pass:  ");
-    // Output full array state highlighting the active sub-range and pivot
-    printCurrentArray(arr, total_size, low, high, pivot);
-
-    // Run while pointers have not crossed (NO infinite loop / NO while(1))
     while (i < j) {
-        // Advance left pointer while elements are greater than or equal to pivot (descending)
-        while (i <= high && arr[i] >= pivot) {
-            i++;           // Move left index rightward
-            comparisons++; // Count comparison against pivot
+        while (i < j && arr[i] >= arr[pivot]) {
+            i = i + 1;
+            comparisons++;
         }
-
-        // Retreat right pointer while elements are strictly smaller than pivot (descending)
-        while (j >= low && arr[j] < pivot) {
-            j--;           // Move right index leftward
-            comparisons++; // Count comparison against pivot
+        while (arr[j] < arr[pivot]) {
+            j = j - 1;
+            comparisons++;
         }
-
-        // Swap out-of-order elements only if pointers have not met or crossed
         if (i < j) {
             swap(arr, i, j);
-            // Print swapped element values
-            printf("  Swap %d & %d:  ", arr[j], arr[i]);
-            // Output intermediate array layout right after the swap
-            printCurrentArray(arr, total_size, low, high, pivot);
         }
     }
-
-    // Place pivot from low into its resting position at index j
-    swap(arr, low, j);
-
-    // Print label for array state after placing pivot
-    printf("Pivot placed: ");
-    // Output array showing pivot fixed in place
-    printCurrentArray(arr, total_size, low, high, pivot);
-
-    // Display the subarray state after partitioning
-    printf("Subarray after partitioning: ");
-    // Print elements of the partitioned subarray segment
-    printSubarray(arr, low, high);
-    // Print newline character
-    printf("\n");
-
-    // Check if left partition subarray has elements
-    if (j - 1 >= low) {
-        // Print left subarray header with valid index bounds
-        printf("Left subarray (indices %d to %d): ", low, j - 1);
-        // Print elements of left subarray
-        printSubarray(arr, low, j - 1);
-        // Print newline character
-        printf("\n");
-    } else {
-        // Print empty label if no elements exist on left
-        printf("Left subarray: [empty]\n");
-    }
-
-    // Display pivot value and its final index
-    printf("Pivot: %d, final index: %d\n", pivot, j);
-
-    // Check if right partition subarray has elements
-    if (j + 1 <= high) {
-        // Print right subarray header with valid index bounds
-        printf("Right subarray (indices %d to %d): ", j + 1, high);
-        // Print elements of right subarray
-        printSubarray(arr, j + 1, high);
-        // Print newline character
-        printf("\n\n");
-    } else {
-        // Print empty label if no elements exist on right
-        printf("Right subarray: [empty]\n\n");
-    }
-
-    // Return final resting index of the pivot
+    swap(arr, pivot, j);
     return j;
 }
 
 // Recursive function to execute Quick Sort in DESCENDING order using Hoare's scheme
-void quickSortDescending(int arr[], int low, int high, int total_size) {
+void quickSortDescending(int arr[], int low, int high) {
     // Ensure the subarray segment has at least two elements
     if (low < high) {
         // Partition array and retrieve fixed pivot index j
-        int pi = partitionDescending(arr, low, high, total_size);
+        int pi = partitionDescending(arr, low, high);
 
         // Recursively sort left subarray from low to pi - 1
-        quickSortDescending(arr, low, pi - 1, total_size);
+        quickSortDescending(arr, low, pi - 1);
 
         // Recursively sort right subarray from pi + 1 to high
-        quickSortDescending(arr, pi + 1, high, total_size);
+        quickSortDescending(arr, pi + 1, high);
     }
 }
 
@@ -362,7 +175,7 @@ int main() {
     partitionStepAsc = 1;
 
     // Execute ascending quicksort on the entire array
-    quickSortAscending(arrAsc, 0, n - 1, n);
+    quickSortAscending(arrAsc, 0, n - 1);
     printf("\nFinal Sorted array (Ascending): ");
     
     // Display sorted ascending elements
@@ -388,7 +201,7 @@ int main() {
     partitionStepDesc = 1;
 
     // Execute descending quicksort on the entire array
-    quickSortDescending(arrDesc, 0, n - 1, n);
+    quickSortDescending(arrDesc, 0, n - 1);
 
     printf("\nFinal Sorted array (Descending): ");
     // Display sorted descending elements
