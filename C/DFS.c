@@ -1,46 +1,107 @@
-#include <stdio.h>    
-#define MAX_NODES 5   // Defines the maximum number of nodes in the graph
+#include <stdio.h>
 
-// Recursive function to perform Depth-First Search defined before main
-void dfs(int currentNode, int visited[MAX_NODES], int graph[MAX_NODES][MAX_NODES]) {
-    // Flag the current node as visited using integer 1
-    visited[currentNode] = 1;
+#define MAX 5  // Total number of vertices
 
-    // Output the current node value
-    printf("%d ", currentNode);
+int adj[MAX][MAX];  // 2D matrix to store connections
+int visited[MAX];   // 1 if visited, 0 if not visited
+int stack[MAX];     // Array stack for DFS (replaces queue)
+int top = 0;        // Top position of stack (replaces front/rear)
 
-    // Iterate through all possible neighboring nodes
-    for (int neighbor = 0; neighbor < MAX_NODES; neighbor++) {
-        // If an edge exists (value 1) and the neighbor is unvisited (value 0)
-        if (graph[currentNode][neighbor] == 1 && visited[neighbor] == 0) {
-            // Recursively visit the adjacent node
-            dfs(neighbor, visited, graph);
+int comparisons = 0;  // Count of condition checks
+int shifts = 0;       // Count of pushes into stack
+
+// Function to add a line (edge) between two nodes
+void addEdge(int u, int v) {
+    adj[u][v] = 1;  // Connect u to v
+    adj[v][u] = 1;  // Connect v to u because it is undirected
+}
+
+// Function to print an array: [ 0 1 0 ]
+void printArray(int arr[], int size) {
+    printf("[ ");  // Print start bracket
+    for (int i = 0; i < size; i++) {  // Loop through all items
+        printf("%d ", arr[i]);        // Print current item
+    }
+    printf("]\n"); // Print end bracket
+}
+
+// Function to print items waiting in the stack
+void printStack() {
+    printf("[ ");  // Print start bracket
+    for (int i = 0; i < top; i++) {  // Loop from bottom up to top
+        printf("%d ", stack[i]);     // Print waiting item
+    }
+    printf("]\n"); // Print end bracket
+}
+
+// Simple Depth First Search function (Iterative using Stack)
+void DFS(int start) {
+    // Push start node onto the stack
+    stack[top] = start;
+    top++;           // Move top to next empty slot
+    shifts++;        // Count this write into stack
+
+    // Mark the start node as visited
+    visited[start] = 1;
+
+    printf("\n--- Start DFS ---\n");
+    printf("Initial Visited: ");
+    printArray(visited, MAX);  // Show visited array
+    printf("Initial Stack:   ");
+    printStack();              // Show stack
+
+    int step = 1;  // Step counter
+
+    // While there are still nodes in the stack
+    while (top > 0) {
+        comparisons++;  // Count stack condition check
+
+        // Pop node from top of stack
+        top--;          // Move top back to last pushed item
+        int curr = stack[top];
+
+        printf("\nStep %d: Popped node %d\n", step++, curr);
+
+        // Check all potential neighbors (reverse order visits smaller indices first)
+        for (int i = MAX - 1; i >= 0; i--) {
+            comparisons++;  // Count loop check
+
+            // Check if connection exists and node is not visited yet
+            comparisons += 2;  // Count edge check and visited check
+            if (adj[curr][i] == 1 && visited[i] == 0) {
+                // Push neighbor onto stack
+                stack[top] = i;
+                top++;       // Move top index
+                shifts++;    // Count stack write
+
+                // Mark neighbor as visited
+                visited[i] = 1;
+
+                printf("  Found neighbor %d -> Pushed to stack\n", i);
+            }
         }
+
+        // Show intermediate arrays after processing this node
+        printf("Current Visited: ");
+        printArray(visited, MAX);
+        printf("Current Stack:   ");
+        printStack();
     }
 }
 
 int main() {
-    // Adjacency matrix representation of an undirected graph with 5 nodes (0 to 4)
-    // graph[u][v] = 1 indicates an edge exists between node u and node v
-    int graph[MAX_NODES][MAX_NODES] = {
-        {0, 1, 1, 0, 0},  // Node 0 connects to Node 1 and Node 2
-        {1, 0, 0, 1, 1},  // Node 1 connects to Node 0, Node 3, and Node 4
-        {1, 0, 0, 0, 0},  // Node 2 connects to Node 0
-        {0, 1, 0, 0, 0},  // Node 3 connects to Node 1
-        {0, 1, 0, 0, 0}   // Node 4 connects to Node 1
-    };
+    // Add edges to create the graph
+    addEdge(0, 1);
+    addEdge(0, 2);
+    addEdge(1, 3);
+    addEdge(2, 4);
 
-    // Integer array used as visit flags (0 = unvisited, 1 = visited)
-    int visited[MAX_NODES] = {0};
+    // Run DFS starting from node 0
+    DFS(0);
 
-    // Print label for the output sequence
-    printf("DFS Traversal starting from node 0:\n");
+    // Display total counts
+    printf("\nTotal Comparisons: %d\n", comparisons);
+    printf("Total Shifts (Stack Writes): %d\n", shifts);
 
-    // Initiate DFS starting from node index 0
-    dfs(0, visited, graph);
-
-    printf("\n");
-
-    return 0;
+    return 0;  
 }
-
