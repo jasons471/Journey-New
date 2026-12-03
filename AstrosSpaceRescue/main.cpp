@@ -2,6 +2,68 @@
 using namespace std;
 const int INF = 1e9; // Globally define a large value for infinity
 
+// Name of the world file to read (the player can change it when the game starts)
+string worldFileName = "sample_world.txt";
+
+// Removes spaces, tabs and '\r' (Windows line ending) from both ends of a line
+string trimLine(string line) {
+    int start = 0;
+    int end = (int)line.length() - 1;
+
+    while (start <= end && (line[start] == ' ' || line[start] == '\t' || line[start] == '\r')) {
+        start++;
+    }
+    while (end >= start && (line[end] == ' ' || line[end] == '\t' || line[end] == '\r')) {
+        end--;
+    }
+    return line.substr(start, end - start + 1);
+}
+
+/* Opens the world file, finds one section (for example "[FLIGHT]") and copies
+   only the data lines of that section into 'data'.
+   Empty lines and comment lines (starting with //) are skipped everywhere,
+   so every level reads clean data even if the file has comments inside a
+   section or Windows (CRLF) line endings. */
+bool loadSection(string sectionName, stringstream &data) {
+    ifstream file(worldFileName.c_str());
+    if (!file) {
+        cout << "Error: Could not open " << worldFileName << "\n";
+        return false;
+    }
+
+    string line;
+    bool found = false;
+
+    while (getline(file, line)) {
+        line = trimLine(line);
+
+        // Skip empty lines and comment lines
+        if (line.empty() || line.substr(0, 2) == "//") {
+            continue;
+        }
+
+        if (!found) {
+            // Still looking for the section name, e.g. [FLIGHT]
+            if (line == sectionName) {
+                found = true;
+            }
+        } else {
+            // The next [SECTION] means our section has ended
+            if (line[0] == '[') {
+                break;
+            }
+            data << line << "\n";
+        }
+    }
+    file.close();
+
+    if (!found) {
+        cout << "Error: " << sectionName << " section not found!\n";
+        return false;
+    }
+    return true;
+}
+
 
 //level 1 (Bellman-Ford)
 /* Custom structure to bundle
@@ -24,6 +86,9 @@ bool relax(int u, int v, int weight, int dist[], int parent[]) {
     }
     return false;
 }
+
+// Station that could still be improved on the final pass (used to print the fuel loop)
+int fuelLoopStation = -1;
 
 // Core Bellman-Ford algorithm
 bool bellmanFord(int numPlaces, int numRoutes, Route routes[], int src, int min_fuel[], int parent[]) {
@@ -48,6 +113,7 @@ bool bellmanFord(int numPlaces, int numRoutes, Route routes[], int src, int min_
 
             // If an edge can still be relaxed on the final pass, a negative cycle exists
             if (updated && pass == numPlaces) {
+                fuelLoopStation = routes[i].to; // remember where the loop was found
                 return false;
             }
         }
@@ -56,33 +122,64 @@ bool bellmanFord(int numPlaces, int numRoutes, Route routes[], int src, int min_
     return true;
 }
 
+/* Extra feature (Fuel loop): prints the places that make the fuel loop.
+   After a negative cycle is found, going back through parent[] numPlaces
+   times always lands on a place inside the loop. From there we walk around
+   the loop once, then print it in forward order with its total fuel. */
+void printFuelLoop(int startStation, int parent[], int numPlaces, string placeNames[], Route routes[], int numRoutes) {
+    int station = startStation;
+    for (int i = 0; i < numPlaces; i++) {
+        station = parent[station];
+    }
+
+    // Collect the loop (backward order, because we follow parent[])
+    int loopStops[105];
+    int loopSize = 0;
+    int current = station;
+    do {
+        loopStops[loopSize] = current;
+        loopSize++;
+        current = parent[current];
+    } while (current != station && loopSize < 105);
+
+    // Print the loop in forward order and add up the fuel of its routes
+    int loopFuel = 0;
+    cout << "Fuel loop: ";
+    for (int i = loopSize - 1; i >= 0; i--) {
+        cout << placeNames[loopStops[i]] << " -> ";
+
+        // Next place in forward order (the loop goes back to its start at the end)
+        int from = loopStops[i];
+        int to = (i > 0) ? loopStops[i - 1] : loopStops[loopSize - 1];
+
+        // Use the cheapest route between these two places
+        int bestFuel = INF;
+        for (int r = 0; r < numRoutes; r++) {
+            if (routes[r].from == from && routes[r].to == to && routes[r].fuel < bestFuel) {
+                bestFuel = routes[r].fuel;
+            }
+        }
+        loopFuel += bestFuel;
+    }
+    cout << placeNames[loopStops[loopSize - 1]] << endl;
+    cout << "Fuel of one trip around the loop = " << loopFuel
+         << " (less than 0, so fuel never runs out)" << endl;
+}
+
 int level1() {
-    ifstream file("sample_world.txt");
-    if (!file) {
-        cout << "Error: Could not open sample_world.txt\n";
+    // 'file' holds only the data lines of the [FLIGHT] section
+    stringstream file;
+    if (!loadSection("[FLIGHT]", file)) {
         return -1;
     }
 
-    string line, word;
+    string word;
     int startFuel = 0, numPlaces = 0, numRoutes = 0;
     string placeNames[105];
     Route routes[1005];
 
-    // Read the file line by line until [FLIGHT] is found
-    while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
-        if (line == "[FLIGHT]") {
-            break;
-        }
-    }
-
-    // Safety check: stop if [FLIGHT] was not found in the file
-    if (!file) {
-        cout << "Error: FLIGHT section not found!\n";
-        return -1;
-    }
+    cout << "LEVEL 1" << endl;
+    cout << "MISSION: FLY TO STATION OMEGA" << endl;
 
     // Read FUEL, PLACES, and ROUTES data from the [FLIGHT] section
     file >> word >> startFuel;
@@ -91,7 +188,6 @@ int level1() {
     // Safety guard: validate numPlaces fits inside arrays of size 105
     if (numPlaces <= 0 || numPlaces > 100) {
         cout << "Error: Invalid number of places!\n";
-        file.close();
         return -1;
     }
 
@@ -111,14 +207,18 @@ int level1() {
     // Safety guard: validate numRoutes fits inside routes[1005]
     if (numRoutes < 0 || numRoutes > 1000) {
         cout << "Error: Invalid number of routes!\n";
-        file.close();
         return -1;
     }
 
     for (int i = 0; i < numRoutes; i++) {
         file >> routes[i].from >> routes[i].to >> routes[i].fuel;
     }
-    file.close();
+
+    // Safety check: stop if some route lines were missing or broken
+    if (!file) {
+        cout << "Error: Invalid route data!\n";
+        return -1;
+    }
 
     // Run the separated Bellman-Ford algorithm starting from Earth_Base (index 0)
     int min_fuel[105], parent[105];
@@ -126,12 +226,20 @@ int level1() {
 
     if (!bellmanFord(numPlaces, numRoutes, routes, src, min_fuel, parent)) {
         cout << "BROKEN MAP\n";
+        printFuelLoop(fuelLoopStation, parent, numPlaces, placeNames, routes, numRoutes);
         return -1;
     }
 
     // Condition check for destination unreachable or insufficient fuel
     int destination = numPlaces - 1;
-    if (min_fuel[destination] == INF || min_fuel[destination] > startFuel) {
+    if (min_fuel[destination] == INF) {
+        cout << "No route reaches " << placeNames[destination] << "!\n";
+        cout << "GAME OVER\n";
+        return -1;
+    }
+    if (min_fuel[destination] > startFuel) {
+        cout << "Not enough fuel! The best route needs " << min_fuel[destination]
+             << " fuel, but Astro has only " << startFuel << ".\n";
         cout << "GAME OVER\n";
         return -1;
     }
@@ -147,9 +255,6 @@ int level1() {
         totalStops++;
         currentStation = parent[currentStation];
     }
-
-    cout << "LEVEL 1" << endl;
-    cout << "MISSION: FLY TO STATION OMEGA" << endl;
 
     // Print the route in forward order
     cout << "Best route: ";
@@ -228,48 +333,31 @@ int calculateLCS(string secret, string player, string &matched) {
 
 int level2() {
 
-    ifstream file("sample_world.txt");
+    // 'file' holds only the data lines of the [DOOR] section
+    stringstream file;
 
-    if (!file) {
+    if (!loadSection("[DOOR]", file)) {
 
-        cout << "Error: Could not open sample_world.txt\n";
         return 0;
     }
 
     string line;
     string secret = "";
-    bool inDoor = false;
 
-    // Find the DOOR section and read its secret code.
+    // Find the CODE line and read its secret code.
     while (getline(file, line)) {
 
-        if (line.find("[DOOR]") != string::npos) {
+        stringstream ss(line);
+        string key;
 
-            inDoor = true;
-            continue;
-        }
+        ss >> key;
 
-        if (inDoor) {
+        if (key == "CODE") {
 
-            stringstream ss(line);
-            string key;
-
-            if (!(ss >> key))
-                continue;
-
-            if (key == "CODE") {
-
-                ss >> secret;
-                break;
-            }
-
-            // Stop if another section starts.
-            if (line.find('[') != string::npos)
-                break;
+            ss >> secret;
+            break;
         }
     }
-
-    file.close();
 
     if (secret.empty()) {
 
@@ -366,7 +454,7 @@ int level2() {
 
             cout << "Hint: You need "
                  << needed
-                 << " more matching letters.\n";
+                 << (needed == 1 ? " more matching letter.\n" : " more matching letters.\n");
 
             if (attempt < 3) {
                 cout << "Try again!\n\n";
@@ -397,31 +485,18 @@ int colMove[4] = {0, 0, -1, 1};
 
 int level3() {
 
-    ifstream file("sample_world.txt");
+    // 'file' holds only the data lines of the [MAZE] section
+    stringstream file;
 
-    if (!file) {
-        cout << "Error: Could not open sample_world.txt\n";
+    if (!loadSection("[MAZE]", file)) {
         return 0;
     }
 
-    string line;
     int rows = 0, cols = 0, oxygen = 0;
     string word;
 
-    // Find the MAZE section.
-    while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
-        if (line == "[MAZE]") {
-            break;
-        }
-    }
-
-    if (!file) {
-        cout << "Error: MAZE section not found!\n";
-        return 0;
-    }
+    cout << "LEVEL 3" << endl;
+    cout << "MISSION: FIND THE CREW\n";
 
     // Read maze information.
     file >> word >> rows;
@@ -448,8 +523,6 @@ int level3() {
             return 0;
         }
     }
-
-    file.close();
 
     // Find starting position A and destination C.
     int startRow = -1, startCol = -1;
@@ -503,9 +576,6 @@ int level3() {
 
     distance[startRow][startCol] = 0;
 
-
-    cout << "LEVEL 3" << endl;
-    cout << "MISSION: FIND THE CREW\n";
 
     cout << "Starting BFS exploration...\n";
 
@@ -567,10 +637,12 @@ int level3() {
 
     // CHECK WHETHER THE CREW CAN BE REACHED.
 
+    // Only Level 1 can end the whole game, so here we say MISSION FAILED
+    // and the full game continues with 0 points for this level.
     if (distance[endRow][endCol] == -1) {
 
         cout << "No path found to the crew!\n";
-        cout << "GAME OVER\n";
+        cout << "MISSION FAILED!\n";
         cout << "Points earned = 0\n";
 
         return 0;
@@ -585,7 +657,6 @@ int level3() {
 
     cout << "Fewest steps = " << steps << "\n";
     cout << "Oxygen available = " << oxygen << "\n";
-    cout << "Oxygen left = " << oxygenLeft << "\n";
 
 
     // CHECK OXYGEN AVAILABILITY.
@@ -593,11 +664,15 @@ int level3() {
     if (oxygenLeft < 0) {
 
         cout << "\nNot enough oxygen to reach the crew!\n";
-        cout << "GAME OVER\n";
+        cout << "Astro needs " << steps << " units but has only "
+             << oxygen << ".\n";
+        cout << "MISSION FAILED!\n";
         cout << "Points earned = 0\n";
 
         return 0;
     }
+
+    cout << "Oxygen left = " << oxygenLeft << "\n";
 
 
     // RECONSTRUCT THE SHORTEST PATH.
@@ -751,7 +826,7 @@ int fractionalKnapsack(double capacity, string itemNames[], double weights[], do
         if (weights[i] > 0) {
             ratios[i] = values[i] / weights[i];
         } else {
-            ratios[i] = 0.0;
+            ratios[i] = INF; // weighs nothing, so it is free to take: put it first
         }
     }
 
@@ -780,8 +855,9 @@ int fractionalKnapsack(double capacity, string itemNames[], double weights[], do
         }
         // Case 2: Only part (a fraction) of this material fits
         else {
-            double fraction = remainingCapacity / weights[i];
-            double earnedValue = values[i] * fraction;
+            // Multiply first, then divide: value * kg / weight keeps whole
+            // numbers exact (90 * 7 / 10 = 63, but 90 * 0.7 = 62.999...)
+            double earnedValue = values[i] * remainingCapacity / weights[i];
             totalValue += earnedValue;
             cout << "  - " << itemNames[i] << ": ";
             cout << remainingCapacity << " kg ";
@@ -795,50 +871,47 @@ int fractionalKnapsack(double capacity, string itemNames[], double weights[], do
     }
 
     // Drop the decimal part for the final integer points
-    int points = (int)totalValue;
+    // (+0.000000001 protects against tiny rounding errors such as 175.9999999)
+    int points = (int)(totalValue + 1e-9);
     cout << "Total value = " << points << " coins" << endl;
     return points;
 }
 
 int level4() {
-    ifstream file("sample_world.txt");
-    if (!file) {
-        cout << "Error: Could not open sample_world.txt" << endl;
+    // 'file' holds only the data lines of the [CARGO] section
+    stringstream file;
+    if (!loadSection("[CARGO]", file)) {
         return 0;
     }
 
-    string line, word;
+    string word;
     double capacity = 0;
     int itemCount = 0;
     string itemNames[105];
     double weights[105];
     double values[105];
 
-    while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
-        if (line == "[CARGO]") {
-            break;
-        }
-    }
-
-    // Safety guard: stop immediately if [CARGO] was missing from the file
-    if (!file) {
-        cout << "Error: CARGO section not found!\n";
-        return 0;
-    }
+    cout << "LEVEL 4" << endl;
+    cout << "MISSION: FILL THE CARGO BAY" << endl;
 
     file >> word >> capacity;
     file >> word >> itemCount;
 
+    // Safety guard: validate itemCount fits inside arrays of size 105
+    if (itemCount < 0 || itemCount > 100) {
+        cout << "Error: Invalid number of items!\n";
+        return 0;
+    }
+
     for (int i = 0; i < itemCount; i++) {
         file >> itemNames[i] >> weights[i] >> values[i];
     }
-    file.close();
 
-    cout << "LEVEL 4" << endl;
-    cout << "MISSION: FILL THE CARGO BAY" << endl;
+    // Safety check: stop if some item lines were missing or broken
+    if (!file) {
+        cout << "Error: Invalid cargo data!\n";
+        return 0;
+    }
 
     int points = fractionalKnapsack(capacity, itemNames, weights, values, itemCount);
 
@@ -848,18 +921,19 @@ int level4() {
 
 // level 5 (Huffman Coding)
 
-char huffChar[200];
+// Sizes: up to 256 different characters -> at most 2 * 256 - 1 = 511 tree nodes
+char huffChar[520];
  // Stores the character at each tree node (leaves hold letters/spaces)
-int huffFreq[200];
+int huffFreq[520];
 // Stores the frequency (count) of each node
-int leftChild[200];
+int leftChild[520];
 // Index of the left child in the tree
-int rightChild[200];
+int rightChild[520];
 // Index of the right child in the tree
 int totalNodes = 0;
 // Counts total nodes created in the Huffman tree
 
-int huffQueue[100];
+int huffQueue[520];
 // Simple array acting as our Min-Priority Queue (holds node indices)
 int qSize = 0;
 // Current number of active nodes waiting inside huffQueue/Queue Size
@@ -1038,40 +1112,22 @@ int countCharacterFrequencies(string message, char uniqueChars[], int charFreqs[
 
 
 int level5() {
-    ifstream file("sample_world.txt");
-    if (!file) {
-        cout << "Error: Could not open sample_world.txt\n";
+    // 'file' holds only the data lines of the [MESSAGE] section
+    stringstream file;
+    if (!loadSection("[MESSAGE]", file)) {
         return 0;
     }
 
     string line;
     string message = "";
 
-
     while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
-        if (line == "[MESSAGE]") {
-            break;
-        }
-    }
-    if (!file) {
-        cout << "Error: MESSAGE section not found!\n";
-        return 0;
-    }
-
-    while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
         if (line.size() > 5 && line.substr(0, 5) == "TEXT ") {
  // grabs everything after "TEXT ",preserving all spaces inside the message
             message = line.substr(5);
             break;
         }
     }
-    file.close();
 
     if (message.empty()) {
         cout << "Error: No transmission message found!" << endl;
@@ -1083,9 +1139,9 @@ int level5() {
     qSize = 0;
 
 // Pack only the characters that actually appeared into parallel arrays
-    char uniqueChars[200];
+    char uniqueChars[260];
     // Stores the unique characters that appeared in the message
-    int charFreqs[200];
+    int charFreqs[260];
     // Stores how many times each unique character appeared
     int uniqueCount = countCharacterFrequencies(message, uniqueChars, charFreqs);
     // Count of unique characters found in the message
@@ -1093,13 +1149,13 @@ int level5() {
     cout << "LEVEL 5" << endl;
     // Display Level 5 mission banner and original text
     cout << "MISSION: COMPRESS TRANSMISSION" << endl;
-    cout << "Message: \"" << message << "\"" << endl;
+    cout << "Message: \"" << message << "\" (" << message.length() << " characters)" << endl;
 
     //Build the Huffman Tree and get the root node index
     int root = buildHuffmanTree(uniqueChars, charFreqs, uniqueCount);
 
     // Walk the tree to print Huffman codes and store bit lengths
-    int codeBits[100];
+    int codeBits[260];
     int codeLengths[256] = {0};
     cout << "Huffman Code Table:" << endl;
     buildSignalCodes(root, codeBits, 0, codeLengths);
@@ -1218,37 +1274,25 @@ void uniteSets(int a, int b, int parent[], int rankValue[]) {
 }
 
 int level6() {
-    ifstream file("sample_world.txt");
-    if (!file) {
-        cout << "Error: Could not open sample_world.txt\n";
+    // 'file' holds only the data lines of the [NETWORK] section
+    stringstream file;
+    if (!loadSection("[NETWORK]", file)) {
         return 0;
     }
 
-    string line, word;
+    string word;
     int budget = 0, stationCount = 0, linkCount = 0;
     string stations[105];
     NetworkEdge edges[1005];
 
-    // Locate the [NETWORK] section in sample_world.txt
-    while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
-        if (line == "[NETWORK]") {
-            break;
-        }
-    }
-    if (!file) {
-        cout << "Error: [NETWORK] section not found!\n";
-        return 0;
-    }
+    cout << "LEVEL 6" << endl;
+    cout << "MISSION: FIX THE NETWORK" << endl;
 
     file >> word >> budget;
     file >> word >> stationCount;
 
     if (stationCount <= 0 || stationCount > 100) {
         cout << "Error: Invalid station count!\n";
-        file.close();
         return 0;
     }
 
@@ -1259,7 +1303,6 @@ int level6() {
     file >> word >> linkCount;
     if (linkCount < 0 || linkCount > 1000) {
         cout << "Error: Invalid link count!\n";
-        file.close();
         return 0;
     }
 
@@ -1270,7 +1313,6 @@ int level6() {
 
         if (!file) {
             cout << "Error: Invalid network link data!\n";
-            file.close();
             return 0;
         }
 
@@ -1278,7 +1320,6 @@ int level6() {
         int v = getStationIndex(b, stations, stationCount);
         if (u == -1 || v == -1) {
             cout << "Error: Unknown station name in network!\n";
-            file.close();
             return 0;
         }
 
@@ -1288,10 +1329,6 @@ int level6() {
         edges[i].v = v;
         edges[i].cost = cost;
     }
-    file.close();
-
-    cout << "\nLEVEL 6" << endl;
-    cout << "MISSION: FIX THE NETWORK" << endl;
 
     // KRUSKAL STEP 1: Sort links by ascending connection cost using custom Merge Sort
     if (linkCount > 1) {
@@ -1423,14 +1460,34 @@ void mergeSortHall(string names[], int scores[], int left, int right) {
     mergeHall(names, scores, left, mid, right);
 }
 
-void level7(string newPlayerName, int newPlayerScore) {
-    ifstream file("sample_world.txt");
-    if (!file) {
-        cout << "Error: Could not open sample_world.txt\n";
+/* Extra feature (Save): writes the sorted Hall of Fame to hall_of_fame.txt.
+   The file uses the same [HALL] format as the world file, so it can be
+   copied back into a world file later. */
+void saveHallOfFame(string names[], int scores[], int playerCount) {
+    ofstream out("hall_of_fame.txt");
+    if (!out) {
+        cout << "Error: Could not save hall_of_fame.txt\n";
         return;
     }
 
-    string line;
+    out << "// Hall of Fame saved by Astro's Space Rescue (high score to low score)\n";
+    out << "[HALL]\n";
+    out << "PLAYERS " << playerCount << "\n";
+    for (int i = 0; i < playerCount; i++) {
+        out << names[i] << " " << scores[i] << "\n";
+    }
+    out.close();
+
+    cout << "Hall of Fame saved to hall_of_fame.txt (" << playerCount << " players)" << endl;
+}
+
+void level7(string newPlayerName, int newPlayerScore, bool saveToFile) {
+    // 'file' holds only the data lines of the [HALL] section
+    stringstream file;
+    if (!loadSection("[HALL]", file)) {
+        return;
+    }
+
     string word;
     int playerCount = 0;
 
@@ -1438,25 +1495,13 @@ void level7(string newPlayerName, int newPlayerScore) {
     string names[10005];
     int scores[10005];
 
-    while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
-        if (line == "[HALL]") {
-            break;
-        }
-    }
-
-    // Safety guard: stop if [HALL] header was missing in the file
-    if (!file) {
-        cout << "Error: HALL section not found!\n";
-        return;
-    }
-
     // Read "PLAYERS" and the total number of saved pilots
     file >> word >> playerCount;
 
-    // Safety guard: prevent exceeding array bounds if file lists too many players
+    // Safety guard: keep playerCount between 0 and 10,000 so the arrays never overflow
+    if (playerCount < 0) {
+        playerCount = 0;
+    }
     if (playerCount > 10000) {
         playerCount = 10000;
     }
@@ -1464,8 +1509,13 @@ void level7(string newPlayerName, int newPlayerScore) {
     // Read each pilot's name and score in the exact order they joined
     for (int i = 0; i < playerCount; i++) {
         file >> names[i] >> scores[i];
+
+        // Safety check: if the file has fewer players than it says, keep the ones read so far
+        if (!file) {
+            playerCount = i;
+            break;
+        }
     }
-    file.close();
 
     // Track whether a new player just finished playFullGame()
     bool hasNewPlayer = false;
@@ -1481,6 +1531,18 @@ void level7(string newPlayerName, int newPlayerScore) {
         mergeSortHall(names, scores, 0, playerCount - 1);
     }
 
+    // Find the new player's rank first, so "(You)" is printed on one line only.
+    // The new player was added last, so among equal name/score entries
+    // the last one found is the new player (merge sort keeps that order).
+    int playerRank = -1;
+    if (hasNewPlayer) {
+        for (int i = 0; i < playerCount; i++) {
+            if (names[i] == newPlayerName && scores[i] == newPlayerScore) {
+                playerRank = i + 1;
+            }
+        }
+    }
+
     // Print only the Top 10 pilots (as required by Level 7)
     cout << "========== HALL OF FAME (TOP 10) ==========" << endl;
     int displayLimit = 10;
@@ -1490,24 +1552,21 @@ void level7(string newPlayerName, int newPlayerScore) {
 
     for (int i = 0; i < displayLimit; i++) {
         cout << (i + 1) << ". " << names[i] << " - " << scores[i] << " pts";
-        if (hasNewPlayer && names[i] == newPlayerName && scores[i] == newPlayerScore) {
+        if (i + 1 == playerRank) {
             cout << " (You)";
         }
         cout << endl;
     }
 
-    // If a new player played the full game, find and print their exact rank
+    // If a new player played the full game, print their exact rank
     if (hasNewPlayer) {
-        int playerRank = -1;
-        for (int i = 0; i < playerCount; i++) {
-            if (names[i] == newPlayerName && scores[i] == newPlayerScore) {
-                playerRank = i + 1;
-                // Keep scanning if multiple entries share the same name/score,
-                // because the new player was added at the end (last among ties)
-            }
-        }
         cout << "Pilot " << newPlayerName << "'s Rank: #" << playerRank
              << " out of " << playerCount << " players" << endl;
+    }
+
+    // Extra feature: save the sorted Hall of Fame to a file
+    if (saveToFile) {
+        saveHallOfFame(names, scores, playerCount);
     }
 }
 
@@ -1517,7 +1576,7 @@ void playFullGame() {
     int totalScore = 0;
     int levelScore = 0;
 
-    cout << "\n-- STARTING FULL GAME ---" << endl;
+    cout << "\n--- STARTING FULL GAME ---" << endl;
     cout << "Enter pilot name (no spaces): ";
     cin >> playerName;
     cin.ignore(10000, '\n');
@@ -1568,8 +1627,8 @@ void playFullGame() {
     cout << "CONGRATULATIONS, PILOT " << playerName << "!" << endl;
     cout << "FINAL TOTAL SCORE: " << totalScore << " pts" << endl;
 
-    // Show Hall of Fame with the new player's score added
-    level7(playerName, totalScore);
+    // Show Hall of Fame with the new player's score added, then save it to a file
+    level7(playerName, totalScore, true);
 }
 
 void playOneLevel() {
@@ -1588,6 +1647,9 @@ void playOneLevel() {
 
         cout << "Choose a level (0 to 7): ";
         if (!(cin >> choice)) {
+            if (cin.eof()) {
+                return; // input closed: go back
+            }
             cin.clear();
      // Reset error flag if user typed letters instead of a number
             cin.ignore(10000, '\n');
@@ -1616,7 +1678,7 @@ void playOneLevel() {
                 level6();
                 break;
             case 7:
-                level7("", -1);
+                level7("", -1, false);
                 // Show Hall of Fame without adding a new player
                 break;
             case 0:
@@ -1629,14 +1691,14 @@ void playOneLevel() {
 }
 
 void showHallOfFame() {
-    level7("", -1);
+    level7("", -1, false);
 }
 
 // Extra Feature: Huffman Encoding and Decoding
 void decodeHuffmanDemo() {
-    ifstream file("sample_world.txt");
-    if (!file) {
-        cout << "Error: Could not open sample_world.txt\n";
+    // 'file' holds only the data lines of the [MESSAGE] section
+    stringstream file;
+    if (!loadSection("[MESSAGE]", file)) {
         return;
     }
 
@@ -1646,22 +1708,6 @@ void decodeHuffmanDemo() {
     // Stores the secret message text after "TEXT "
 
     while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
-        if (line == "[MESSAGE]") {
-            break;
-        }
-    }
-    if (!file) {
-        cout << "Error: MESSAGE section not found!\n";
-        return;
-    }
-
-    while (getline(file, line)) {
-        if (line.empty() || line.substr(0, 2) == "//") {
-            continue;
-        }
         // Check if the line starts with "TEXT " (first 5 characters)
         if (line.size() > 5 && line.substr(0, 5) == "TEXT ") {
  // Grab everything after "TEXT " so spaces inside the message are preserved
@@ -1669,7 +1715,6 @@ void decodeHuffmanDemo() {
             break;
         }
     }
-    file.close();
     if (message.empty()) {
         cout << "Error: No transmission message found!\n";
         return;
@@ -1679,8 +1724,8 @@ void decodeHuffmanDemo() {
     qSize = 0;
 
     // Count how many times each unique character appears in the message
-    char uniqueChars[200];
-    int charFreqs[200];
+    char uniqueChars[260];
+    int charFreqs[260];
     int uniqueCount = countCharacterFrequencies(message, uniqueChars, charFreqs);
 
     // Build the Huffman Tree using your existing Level 5 function and get the root index
@@ -1690,11 +1735,11 @@ void decodeHuffmanDemo() {
     string charCodes[256];
 
     // Manual stack arrays to walk down the Huffman Tree without recursion or pointers
-    int nodeStack[200];
+    int nodeStack[520];
     // Holds node indices waiting to be visited
-    int depthStack[200];
+    int depthStack[520];
     // Holds how deep each node is from the root
-    string codeStack[200];
+    string codeStack[520];
     // Holds the 0/1 path string built so far for each node
     int top = 0;
     // Points to the next free slot at the top of the stack
@@ -1780,13 +1825,56 @@ void decodeHuffmanDemo() {
     cout << "Original Message : " << message << endl;
     cout << "Encoded Bits     : " << encodedBits << endl;
     cout << "Decoded Message  : " << decodedMessage << endl;
+    cout << "Bits sent        : " << encodedBits.length() << " (instead of "
+         << message.length() * 8 << ")" << endl;
+    if (decodedMessage == message) {
+        cout << "Check            : decoded message matches the original" << endl;
+    } else {
+        cout << "Check            : decoded message does NOT match!" << endl;
+    }
     cout << endl;
 }
 
+// Extra features menu
 void showExtraFeatures() {
-    cout << "\n--- EXTRA FEATURE: LEVEL 5 HUFFMAN DECODE ---" << endl;
+    int choice;
+
+    while (true) {
+        cout << "\n--- EXTRA FEATURES ---" << endl;
+        cout << " (Fuel loop, Door hint and Maze path are shown inside Levels 1, 2 and 3)" << endl;
+        cout << " 1. Decode (Level 5) - turn the 0s and 1s back into the message" << endl;
+        cout << " 2. Save (Level 7) - save the Hall of Fame to hall_of_fame.txt" << endl;
+        cout << " 0. Back to Main Menu" << endl;
+
+        cout << "Choose an option (0 to 2): ";
+        if (!(cin >> choice)) {
+            if (cin.eof()) {
+                return; // input closed: go back
+            }
+            cin.clear();
+     // Reset error flag if user typed letters instead of a number
+            cin.ignore(10000, '\n');
+         // Clear the bad input from the buffer
+            cout << "Oops! Pick a number from 0 to 2." << endl;
+            continue;
+        }
+
+        switch (choice) {
+            case 1:
 // Encodes the message into 0s and 1s, then decodes those bits back into text
-    decodeHuffmanDemo();
+                decodeHuffmanDemo();
+                break;
+            case 2:
+                // Show the Hall of Fame and save it to a file
+                level7("", -1, true);
+                break;
+            case 0:
+                cout << "Returning to main menu..." << endl;
+                return;
+            default:
+                cout << "Oops! Pick a number from 0 to 2." << endl;
+        }
+    }
 }
 
 
@@ -1795,7 +1883,7 @@ void menu() {
     int button;
 
     while (true) {
-        cout << "       ASTRO'S SPACE RESCUE        " << endl;
+        cout << "\n       ASTRO'S SPACE RESCUE        " << endl;
         cout << " 1. Play full game                " << endl;
         cout << " 2. Play one level                " << endl;
         cout << " 3. Show Hall of Fame             " << endl;
@@ -1804,6 +1892,10 @@ void menu() {
 
         cout << "Press a button: ";
         if (!(cin >> button)) {
+            if (cin.eof()) {
+                cout << "\nBye bye!" << endl; // input closed: leave the game
+                return;
+            }
             cin.clear();
      // Reset error flag if user typed letters instead of a number
             cin.ignore(10000, '\n');
@@ -1835,6 +1927,28 @@ void menu() {
 }
 
 int main() {
+    // Choose the world file (press Enter to use sample_world.txt).
+    // On demo day, type the name of the new world file here.
+    while (true) {
+        cout << "Enter world file name (press Enter for sample_world.txt): ";
+        string name;
+        if (!getline(cin, name)) {
+            break; // no input: keep the default file
+        }
+        name = trimLine(name);
+        if (name.empty()) {
+            name = "sample_world.txt";
+        }
+
+        ifstream test(name.c_str());
+        if (test) {
+            worldFileName = name;
+            cout << "Using world file: " << worldFileName << "\n";
+            break;
+        }
+        cout << "Error: Could not open " << name << ". Please try again.\n";
+    }
+
     menu();
     return 0;
 }

@@ -1,0 +1,63 @@
+ASTRO'S SPACE RESCUE - what was changed in main.cpp (code review, 4 Dec 2026)
+==========================================================================
+
+The structure, function names, arrays and comment style are the same as before.
+All sample-world answers are unchanged: 45 + 60 + 6 + 176 + 103 + 28 = 418, rank #6 of 8.
+
+BUGS FIXED
+----------
+1. World file could not be read on Linux/macOS (all levels)
+   sample_world.txt is saved with Windows line endings (\r\n). The old code compared
+   lines with  line == "[FLIGHT]", but the line was "[FLIGHT]\r", so every level said
+   "section not found". A space after a section name had the same effect, and a
+   comment line (//) inside a section broke the >> reading ("Invalid station count").
+   Fix: new helpers trimLine() and loadSection() at the top of the file. loadSection()
+   finds one section, skips empty and // lines, removes spaces and '\r', and copies
+   only that section into a stringstream named 'file'. The rest of each level reads
+   from 'file' with >> exactly as before.
+
+2. Level 4 could lose 1 coin because of floating-point rounding
+   Old: value * (kg / weight) -> 90 * 0.7 = 62.999999... -> printed 63 coins but
+   counted 62 points. New: value * kg / weight (multiply first) and +1e-9 before the
+   (int) cast. Example: test_world_1.txt now gives 63, the old code gave 62.
+
+3. Level 4 had no check on ITEMS -> a file with more than 105 items crashed the game.
+   Now ITEMS must be 0..100 (same style as the other levels), and broken item lines
+   are reported.
+
+4. Level 7 printed "(You)" twice when an old player had the same name and score as
+   the new player. Now the rank is found first and "(You)" is printed only on that
+   line. A negative PLAYERS value and missing player lines are also handled.
+
+5. Level 3 printed "GAME OVER" for "no path" / "not enough oxygen", but the game
+   continues after Level 3. It now prints "MISSION FAILED!" (like Level 2), and for
+   low oxygen it says how much oxygen is needed.
+
+6. Level 1 printed BROKEN MAP / GAME OVER without the LEVEL 1 heading and without a
+   reason. The heading now comes first and the reason is printed
+   ("No route reaches Station_Omega!" or "Not enough fuel! ... needs 5 ... has 4").
+
+7. Level 5 / decode arrays were sized 100-200; they are now sized for every possible
+   character (520 tree nodes), so unusual messages cannot overflow them.
+
+8. Menus: if the input stream ends (Ctrl+Z / Ctrl+D) the menus now exit instead of
+   looping forever. Small text fixes ("--- STARTING FULL GAME ---", "1 more matching
+   letter").
+
+IMPROVEMENTS
+------------
+A. Choose the world file at the start: press Enter for sample_world.txt or type a
+   file name (for demo day: type the teacher's new world file name).
+B. Extra feature "Fuel loop" (Level 1): after BROKEN MAP the places of the loop and
+   its total fuel are printed (printFuelLoop()).
+C. Extra feature "Save" (Level 7): saveHallOfFame() writes hall_of_fame.txt after a
+   full game, or from Extra features -> 2.
+D. "Extra features" is now a small menu: 1 Decode (shows that the decoded text
+   matches), 2 Save. Door hint and Maze path were already there.
+   -> All five extra features of the task are now included.
+
+FILES IN THIS FOLDER
+--------------------
+main.cpp               the game (replace the old main.cpp in the NetBeans src folder)
+sample_world.txt       the teacher's sample world (unchanged)
+CHANGES.txt
